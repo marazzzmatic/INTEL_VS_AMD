@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Микроархитектура — гид по выбору процессора{% endblock %}</title>
+
+    <!-- Стили (Flask автоматически подставит правильный путь) -->
+    <link rel="stylesheet" href="../static/style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+    <!-- ================= БУРГЕР-МЕНЮ (слева) ================= -->
+    <button class="burger-btn" id="burgerBtn" aria-label="Открыть меню" aria-expanded="false">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
+
+    <!-- Затемнение фона -->
+    <div class="menu-overlay" id="menuOverlay"></div>
+
+    <!-- Сама выезжающая панель -->
+    <aside class="side-menu" id="sideMenu" aria-hidden="true">
+        <div class="side-menu-header">
+            <span class="side-menu-title">Навигация</span>
+            <button class="side-menu-close" id="closeMenuBtn" aria-label="Закрыть меню">✕</button>
+        </div>
+
+        <nav class="side-menu-nav">
+            <a href="#arch" class="side-menu-link" data-close>
+                <span class="side-menu-num">01</span>
+                <span class="side-menu-text">Об Intel</span>
+            </a>
+            <a href="#arch" class="side-menu-link" data-close>
+                <span class="side-menu-num">02</span>
+                <span class="side-menu-text">Об AMD</span>
+            </a>
+            <a href="#arch" class="side-menu-link" data-close>
+                <span class="side-menu-num">03</span>
+                <span class="side-menu-text">Сравнение двух процессоров</span>
+            </a>
+            <a href="#steps" class="side-menu-link" data-close>
+                <span class="side-menu-num">04</span>
+                <span class="side-menu-text">Что подойдёт конкретно вам?</span>
+            </a>
+        </nav>
+
+        <div class="side-menu-footer">
+            <p>ARCH.guide — гид по микроархитектуре</p>
+        </div>
+    </aside>
+
+    <!-- Фоновые линии -->
+    <div class="bg-grid" aria-hidden="true"></div>
+
+    <div class="page-wrapper">
+
+        <!-- ================= ШАПКА ================= -->
+        <header class="header">
+            <div class="logo">
+                <span class="logo-mark">◈</span>
+                <span class="logo-text">ARCH<span class="logo-accent">.guide</span></span>
+            </div>
+            <nav class="nav">
+                <a href="#intro">Введение</a>
+                <a href="#problem">Проблема</a>
+                <a href="#arch">Архитектуры</a>
+                <a href="#steps">Шаги</a>
+            </nav>
+            <button class="search-btn">Поиск</button>
+        </header>
+
+        <!-- ================= УНИКАЛЬНЫЙ КОНТЕНТ СТРАНИЦЫ ================= -->
+        <main>
+            {% block content %}
+            <!-- Сюда index.html вставит свои секции -->
+            {% endblock %}
+        </main>
+
+        <!-- ================= ФУТЕР ================= -->
+        <footer class="footer">
+            <p>© ARCH.guide — гид по микроархитектуре процессоров</p>
+        </footer>
+
+    </div>
+
+    <!-- ================= JS ДЛЯ БУРГЕР-МЕНЮ ================= -->
+    <script>
+        (function () {
+            const burgerBtn  = document.getElementById('burgerBtn');
+            const sideMenu   = document.getElementById('sideMenu');
+            const overlay    = document.getElementById('menuOverlay');
+            const closeBtn   = document.getElementById('closeMenuBtn');
+            const links      = sideMenu.querySelectorAll('[data-close]');
+
+            function openMenu() {
+                sideMenu.classList.add('is-open');
+                overlay.classList.add('is-open');
+                burgerBtn.classList.add('is-active');
+                burgerBtn.setAttribute('aria-expanded', 'true');
+                sideMenu.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeMenu() {
+                sideMenu.classList.remove('is-open');
+                overlay.classList.remove('is-open');
+                burgerBtn.classList.remove('is-active');
+                burgerBtn.setAttribute('aria-expanded', 'false');
+                sideMenu.setAttribute('aria-hidden', 'true');
+                document.body.style.overflow = '';
+            }
+
+            burgerBtn.addEventListener('click', function () {
+                if (sideMenu.classList.contains('is-open')) {
+                    closeMenu();
+                } else {
+                    openMenu();
+                }
+            });
+
+            closeBtn.addEventListener('click', closeMenu);
+            overlay.addEventListener('click', closeMenu);
+
+            links.forEach(function (link) {
+                link.addEventListener('click', closeMenu);
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && sideMenu.classList.contains('is-open')) {
+                    closeMenu();
+                }
+            });
+        })();
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

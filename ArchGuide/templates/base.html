@@ -34,21 +34,25 @@
         </div>
 
         <nav class="side-menu-nav">
-            <a href="#arch" class="side-menu-link" data-close>
+            <a href="{{ url_for('arch_list', brand='intel') }}" class="side-menu-link" data-close>
                 <span class="side-menu-num">01</span>
                 <span class="side-menu-text">Об Intel</span>
             </a>
-            <a href="#arch" class="side-menu-link" data-close>
+            <a href="{{ url_for('arch_list', brand='amd') }}" class="side-menu-link" data-close>
                 <span class="side-menu-num">02</span>
                 <span class="side-menu-text">Об AMD</span>
             </a>
-            <a href="#arch" class="side-menu-link" data-close>
+            <a href="{{ url_for('compare') }}" class="side-menu-link" data-close>
                 <span class="side-menu-num">03</span>
                 <span class="side-menu-text">Сравнение двух процессоров</span>
             </a>
-            <a href="#steps" class="side-menu-link" data-close>
+            <a href="{{ url_for('quiz') }}" class="side-menu-link" data-close>
                 <span class="side-menu-num">04</span>
                 <span class="side-menu-text">Что подойдёт конкретно вам?</span>
+            </a>
+            <a href="{{ url_for('glossary') }}" class="side-menu-link" data-close>
+                <span class="side-menu-num">05</span>
+                <span class="side-menu-text">Глоссарий</span>
             </a>
         </nav>
 
@@ -69,10 +73,13 @@
                 <span class="logo-text">ARCH<span class="logo-accent">.guide</span></span>
             </div>
             <nav class="nav">
-                <a href="#intro">Введение</a>
-                <a href="#problem">Проблема</a>
-                <a href="#arch">Архитектуры</a>
-                <a href="#steps">Шаги</a>
+                <a href="{{ url_for('index') }}#intro">Введение</a>
+                <a href="{{ url_for('index') }}#problem">Проблема</a>
+                <a href="{{ url_for('arch_list', brand='intel') }}">Intel</a>
+                <a href="{{ url_for('arch_list', brand='amd') }}">AMD</a>
+                <a href="{{ url_for('compare') }}">Сравнение</a>
+                <a href="{{ url_for('quiz') }}">Квиз</a>
+                <a href="{{ url_for('glossary') }}">Глоссарий</a>
             </nav>
             <button class="search-btn">Поиск</button>
         </header>

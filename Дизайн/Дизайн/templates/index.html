@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Микроархитектура — гид по выбору процессора</title>
+
+    <link rel="stylesheet" href="../css/style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- ================= БУРГЕР-МЕНЮ (слева) ================= -->
+    <button class="burger-btn" id="burgerBtn" aria-label="Открыть меню" aria-expanded="false">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
+
+    <!-- Затемнение фона -->
+    <div class="menu-overlay" id="menuOverlay"></div>
+
+    <!-- Сама выезжающая панель -->
+    <aside class="side-menu" id="sideMenu" aria-hidden="true">
+        <div class="side-menu-header">
+            <span class="side-menu-title">Навигация</span>
+            <button class="side-menu-close" id="closeMenuBtn" aria-label="Закрыть меню">✕</button>
+        </div>
+
+        <nav class="side-menu-nav">
+            <a href="#arch" class="side-menu-link" data-close>
+                <span class="side-menu-num">01</span>
+                <span class="side-menu-text">Об Intel</span>
+            </a>
+            <a href="#arch" class="side-menu-link" data-close>
+                <span class="side-menu-num">02</span>
+                <span class="side-menu-text">Об AMD</span>
+            </a>
+            <a href="#arch" class="side-menu-link" data-close>
+                <span class="side-menu-num">03</span>
+                <span class="side-menu-text">Сравнение двух процессоров</span>
+            </a>
+            <a href="#steps" class="side-menu-link" data-close>
+                <span class="side-menu-num">04</span>
+                <span class="side-menu-text">Что подойдёт конкретно вам?</span>
+            </a>
+        </nav>
+
+        <div class="side-menu-footer">
+            <p>ARCH.guide — гид по микроархитектуре</p>
+        </div>
+    </aside>
+
+    <!-- Фоновые линии -->
+    <div class="bg-grid" aria-hidden="true"></div>
+
+    <div class="page-wrapper">
+
+        <!-- ================= ШАПКА ================= -->
+        <header class="header">
+            <div class="logo">
+                <span class="logo-mark">◈</span>
+                <span class="logo-text">ARCH<span class="logo-accent">.guide</span></span>
+            </div>
+            <nav class="nav">
+                <a href="#intro">Введение</a>
+                <a href="#problem">Проблема</a>
+                <a href="#arch">Архитектуры</a>
+                <a href="#steps">Шаги</a>
+            </nav>
+            <button class="search-btn">Поиск</button>
+        </header>
+
+        <!-- ================= HERO ================= -->
+        <section class="section hero" id="intro">
+            <div class="hero-tag">Гид по микроархитектуре</div>
+
+            <h1 class="hero-title">
+                <span class="grad-text-intel">Intel</span>
+                <span class="hero-or">или</span>
+                <span class="grad-text-amd">AMD</span>
+            </h1>
+
+            <p class="hero-subtitle">
+                Научитесь выбирать не по бренду, а по особенностям микроархитектуры.
+            </p>
+
+            <div class="hero-card">
+                <p>Интерактивный гид, который объясняет, почему при одинаковых характеристиках процессоры работают по-разному. Разберитесь в гибридных ядрах, чиплетах и 3D V-Cache простым языком.</p>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-primary">Подобрать процессор</button>
+                <button class="btn btn-ghost">Сравнить два процессора</button>
+            </div>
+        </section>
+
+        <!-- ================= БЛОК 2: ПРОБЛЕМА ================= -->
+        <section class="section" id="problem">
+            <div class="section-label">Почему это сложно</div>
+            <h2 class="section-title">Выбрать процессор сложнее, чем кажется</h2>
+
+            <div class="problem-grid">
+                <div class="problem-card">
+                    <h3>Маркетинг заслоняет суть</h3>
+                    <p>Реклама кричит о гигагерцах и ядрах, но умалчивает, что реальная скорость зависит от кэша и конвейера.</p>
+                </div>
+                <div class="problem-card">
+                    <h3>Сложные термины</h3>
+                    <p>Микрокод, SMT, Ring Bus… В характеристиках из магазина нет ответов на эти вопросы.</p>
+                </div>
+                <div class="problem-card">
+                    <h3>Поверхностные сравнения</h3>
+                    <p>Большинство сайтов показывает сухие цифры из бенчмарков, не объясняя, почему получился такой результат.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= БЛОК 3: РЕШЕНИЕ ================= -->
+        <section class="section solution">
+            <h2 class="section-title solution-title">
+                Наш гид помогает разобраться во всех тонкостях выбора
+                <span class="solution-sub">и понять, за что вы реально платите.</span>
+            </h2>
+        </section>
+
+        <!-- ================= БЛОК 4: АРХИТЕКТУРЫ ================= -->
+        <section class="section" id="arch">
+            <div class="section-label">Два подхода</div>
+            <h2 class="section-title">Выберите архитектурный характер</h2>
+
+            <div class="arch-grid">
+                <article class="arch-card arch-intel">
+                    <div class="arch-header">
+                        <span class="arch-badge">Intel</span>
+                        <h3>Core</h3>
+                    </div>
+                    <ul class="arch-list">
+                        <li><strong>Ключевые фичи:</strong> гибридные ядра (P+E), Ring Bus, NPU</li>
+                        <li><strong>Сильны в:</strong> многопоточных задачах, ИИ, работе с памятью</li>
+                    </ul>
+                    <button class="arch-btn arch-btn-intel">Изучить архитектуру Intel →</button>
+                </article>
+
+                <article class="arch-card arch-amd">
+                    <div class="arch-header">
+                        <span class="arch-badge">AMD</span>
+                        <h3>Zen</h3>
+                    </div>
+                    <ul class="arch-list">
+                        <li><strong>Ключевые фичи:</strong> чиплеты (CCD/IOD), Infinity Fabric, 3D V-Cache</li>
+                        <li><strong>Сильны в:</strong> играх (благодаря кэшу), энергоэффективности, масштабируемости</li>
+                    </ul>
+                    <button class="arch-btn arch-btn-amd">Изучить архитектуру AMD →</button>
+                </article>
+            </div>
+        </section>
+
+        <!-- ================= БЛОК 5: ШАГИ ================= -->
+        <section class="section" id="steps">
+            <div class="section-label">План действий</div>
+            <h2 class="section-title">Три шага к правильному выбору</h2>
+
+            <div class="steps-grid">
+                <div class="step-card">
+                    <div class="step-num">01</div>
+                    <h3>Изучите основы</h3>
+                    <p>Пройдите теоретические разделы и поймите, что скрывается за терминами.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">02</div>
+                    <h3>Сравните модели</h3>
+                    <p>Используйте интерактивную таблицу, чтобы сопоставить интересующие процессоры.</p>
+                </div>
+                <div class="step-card">
+                    <div class="step-num">03</div>
+                    <h3>Пройдите квиз</h3>
+                    <p>Получите персональную рекомендацию с объяснением, почему именно этот вариант.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= ФИНАЛ ================= -->
+        <section class="section final">
+            <h2 class="final-title">Готовы выбрать процессор, зная как он работает?</h2>
+            <button class="btn btn-primary btn-large">Пройти интерактивный тест</button>
+        </section>
+
+        <!-- ================= ФУТЕР ================= -->
+        <footer class="footer">
+            <p>© ARCH.guide — гид по микроархитектуре процессоров</p>
+        </footer>
+
+    </div>
+
+    <!-- ================= JS ДЛЯ БУРГЕР-МЕНЮ ================= -->
+    <script>
+        (function () {
+            const burgerBtn  = document.getElementById('burgerBtn');
+            const sideMenu   = document.getElementById('sideMenu');
+            const overlay    = document.getElementById('menuOverlay');
+            const closeBtn   = document.getElementById('closeMenuBtn');
+            const links      = sideMenu.querySelectorAll('[data-close]');
+
+            function openMenu() {
+                sideMenu.classList.add('is-open');
+                overlay.classList.add('is-open');
+                burgerBtn.classList.add('is-active');
+                burgerBtn.setAttribute('aria-expanded', 'true');
+                sideMenu.setAttribute('aria-hidden', 'false');
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeMenu() {
+                sideMenu.classList.remove('is-open');
+                overlay.classList.remove('is-open');
+                burgerBtn.classList.remove('is-active');
+                burgerBtn.setAttribute('aria-expanded', 'false');
+                sideMenu.setAttribute('aria-hidden', 'true');
+                document.body.style.overflow = '';
+            }
+
+            burgerBtn.addEventListener('click', function () {
+                if (sideMenu.classList.contains('is-open')) {
+                    closeMenu();
+                } else {
+                    openMenu();
+                }
+            });
+
+            closeBtn.addEventListener('click', closeMenu);
+            overlay.addEventListener('click', closeMenu);
+
+            links.forEach(function (link) {
+                link.addEventListener('click', closeMenu);
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && sideMenu.classList.contains('is-open')) {
+                    closeMenu();
+                }
+            });
+        })();
+    </script>
+
+</body>
+</html>

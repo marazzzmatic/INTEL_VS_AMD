@@ -23,8 +23,8 @@
         </div>
 
         <div class="action-buttons">
-            <button class="btn btn-primary">Подобрать процессор</button>
-            <button class="btn btn-ghost">Сравнить два процессора</button>
+            <a class="btn btn-primary" href="{{ url_for('quiz') }}">Подобрать процессор</a>
+            <a class="btn btn-ghost" href="{{ url_for('compare') }}">Сравнить два процессора</a>
         </div>
     </section>
 
@@ -72,7 +72,9 @@
                     <li><strong>Ключевые фичи:</strong> гибридные ядра (P+E), Ring Bus, NPU</li>
                     <li><strong>Сильны в:</strong> многопоточных задачах, ИИ, работе с памятью</li>
                 </ul>
-                <button class="arch-btn arch-btn-intel">Изучить архитектуру Intel →</button>
+                <a class="arch-btn arch-btn-intel" href="{{ url_for('arch_list', brand='intel') }}">
+                    Изучить архитектуру Intel →
+                </a>
             </article>
 
             <article class="arch-card arch-amd">
@@ -84,7 +86,9 @@
                     <li><strong>Ключевые фичи:</strong> чиплеты (CCD/IOD), Infinity Fabric, 3D V-Cache</li>
                     <li><strong>Сильны в:</strong> играх (благодаря кэшу), энергоэффективности, масштабируемости</li>
                 </ul>
-                <button class="arch-btn arch-btn-amd">Изучить архитектуру AMD →</button>
+                <a class="arch-btn arch-btn-amd" href="{{ url_for('arch_list', brand='amd') }}">
+                    Изучить архитектуру AMD →
+                </a>
             </article>
         </div>
     </section>
@@ -116,7 +120,7 @@
     <!-- ================= ФИНАЛ ================= -->
     <section class="section final">
         <h2 class="final-title">Готовы выбрать процессор, зная как он работает?</h2>
-        <button class="btn btn-primary btn-large">Пройти интерактивный тест</button>
+        <a class="btn btn-primary btn-large" href="{{ url_for('quiz') }}">Пройти интерактивный тест</a>
     </section>
 
 {% endblock %}

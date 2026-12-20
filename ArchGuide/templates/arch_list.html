@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ brand|upper }} — ARCH.guide{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="section-label">Архитектуры {{ brand|upper }}</div>
+    <h2 class="section-title">Микроархитектуры {{ brand|upper }}</h2>
+
+    <div class="arch-grid">
+        {% for a in archs %}
+        <article class="arch-card arch-{{ brand }}">
+            <div class="arch-header">
+                <span class="arch-badge">{{ a.brand }}</span>
+                <h3>{{ a.name }}</h3>
+            </div>
+            <ul class="arch-list">
+                <li><strong>Год:</strong> {{ a.year }} · {{ a.process_node }}</li>
+                <li><strong>Ключевая инновация:</strong> {{ a.key_innovation }}</li>
+                {% if a.ipc_gain %}
+                <li><strong>Прирост IPC:</strong> +{{ a.ipc_gain }}%</li>
+                {% endif %}
+            </ul>
+            <a class="arch-btn arch-btn-{{ brand }}" href="{{ url_for('arch_detail', slug=a.slug) }}">
+                Подробнее →
+            </a>
+        </article>
+        {% else %}
+        <p>Архитектуры не добавлены.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

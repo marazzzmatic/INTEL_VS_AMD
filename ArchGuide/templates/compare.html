@@ -1,3 +1,733 @@
 {% extends "base.html" %}
 
-{% block title %}Сравнение — ARCH.guide{% endblock %}
+{% block title %}Сравнение процессоров — ARCH.guide{% endblock %}
+
+{% block content %}
+{# --- Безопасное получение списка процессоров из Flask --- #}
+{% set raw_cpus = cpus if cpus is defined and cpus else (processors if processors is defined and processors else (models if models is defined and models else [])) %}
+{% set list_cpus = raw_cpus.values() if raw_cpus is mapping else raw_cpus %}
+
+{# --- Начальные параметры из контекста Flask или URL --- #}
+{% set init_c1 = '' %}
+{% if cpu1 is defined and cpu1 %}
+    {% set init_c1 = cpu1.id or cpu1.slug or cpu1.code or '' %}
+{% elif selected1 is defined and selected1 %}
+    {% set init_c1 = selected1 %}
+{% elif request.args.get('cpu1') %}
+    {% set init_c1 = request.args.get('cpu1') %}
+{% endif %}
+
+{% set init_c2 = '' %}
+{% if cpu2 is defined and cpu2 %}
+    {% set init_c2 = cpu2.id or cpu2.slug or cpu2.code or '' %}
+{% elif selected2 is defined and selected2 %}
+    {% set init_c2 = selected2 %}
+{% elif request.args.get('cpu2') %}
+    {% set init_c2 = request.args.get('cpu2') %}
+{% endif %}
+
+{% set init_t = 'gaming' %}
+{% if task is defined and task %}
+    {% set init_t = task %}
+{% elif request.args.get('task') %}
+    {% set init_t = request.args.get('task') %}
+{% endif %}
+
+<section class="section hero">
+    <div class="section-label">Инструмент сравнения</div>
+    <h1 class="section-title">Сравнение двух процессоров</h1>
+    <p class="hero-subtitle">
+        Сопоставляйте модели не только по цифрам, но и по микроархитектурным особенностям под вашу задачу.
+    </p>
+
+    <form method="get" action="{{ url_for('compare') }}" id="compareForm" class="filter-bar">
+        <div class="select-group">
+            <label for="cpu1">Первый процессор</label>
+            <select name="cpu1" id="cpu1" class="search-input"></select>
+        </div>
+
+        <div class="select-group">
+            <label for="cpu2">Второй процессор</label>
+            <select name="cpu2" id="cpu2" class="search-input"></select>
+        </div>
+
+        <input type="hidden" name="task" id="taskInput" value="">
+    </form>
+
+    <div class="section-label">Фильтр под конкретную задачу</div>
+    <div class="filter-bar" id="taskFilter">
+        <button type="button" class="btn btn-primary filter-pill is-active" data-task="gaming">Игры и FPS</button>
+        <button type="button" class="btn btn-ghost filter-pill" data-task="productivity">Рендер и многопоточность</button>
+        <button type="button" class="btn btn-ghost filter-pill" data-task="ai">ИИ и нейросети</button>
+        <button type="button" class="btn btn-ghost filter-pill" data-task="efficiency">Энергоэффективность</button>
+        <button type="button" class="btn btn-ghost filter-pill" data-task="upgrade">Апгрейд платформы</button>
+    </div>
+</section>
+
+<!-- ТАБЛИЦА СРАВНЕНИЯ -->
+<section class="section">
+    <div class="section-label">Технические и архитектурные данные</div>
+    <h2 class="section-title">Сравнение характеристик</h2>
+
+    <div class="cpu-table-wrap">
+        <table class="cpu-table">
+            <thead>
+                <tr>
+                    <th>Параметр</th>
+                    <th id="colCpu1">Процессор 1</th>
+                    <th id="colCpu2">Процессор 2</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Бренд</td>
+                    <td id="valBrand1">—</td>
+                    <td id="valBrand2">—</td>
+                </tr>
+                <tr>
+                    <td>Микроархитектура</td>
+                    <td id="valArch1">—</td>
+                    <td id="valArch2">—</td>
+                </tr>
+                <tr>
+                    <td>Ядра / Потоки</td>
+                    <td id="valCores1">—</td>
+                    <td id="valCores2">—</td>
+                </tr>
+                <tr>
+                    <td>Кэш L3</td>
+                    <td id="valCache1">—</td>
+                    <td id="valCache2">—</td>
+                </tr>
+                <tr>
+                    <td>Частота</td>
+                    <td id="valClock1">—</td>
+                    <td id="valClock2">—</td>
+                </tr>
+                <tr>
+                    <td>TDP / Питание</td>
+                    <td id="valTdp1">—</td>
+                    <td id="valTdp2">—</td>
+                </tr>
+                <tr>
+                    <td>Ключевая особенность</td>
+                    <td id="valFeature1">—</td>
+                    <td id="valFeature2">—</td>
+                </tr>
+                <tr>
+                    <td>Оценка под выбранную задачу</td>
+                    <td id="valScore1">—</td>
+                    <td id="valScore2">—</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- КАРТОЧКИ АРХИТЕКТУР -->
+<section class="section">
+    <div class="section-label">Микроархитектурный разбор</div>
+    <h2 class="section-title">Что важно понимать про каждую модель</h2>
+
+    <div class="arch-grid" id="archCards">
+        <article class="arch-card arch-intel" id="cardCpu1">
+            <div class="arch-header">
+                <span class="arch-badge" id="badgeCpu1">Intel</span>
+                <h3 id="titleCpu1">Процессор 1</h3>
+            </div>
+            <ul class="arch-list" id="listCpu1"></ul>
+            <a class="arch-btn arch-btn-intel" id="btnCpu1" href="{{ url_for('arch_list', brand='intel') }}">
+                Изучить архитектуры Intel →
+            </a>
+        </article>
+
+        <article class="arch-card arch-amd" id="cardCpu2">
+            <div class="arch-header">
+                <span class="arch-badge" id="badgeCpu2">AMD</span>
+                <h3 id="titleCpu2">Процессор 2</h3>
+            </div>
+            <ul class="arch-list" id="listCpu2"></ul>
+            <a class="arch-btn arch-btn-amd" id="btnCpu2" href="{{ url_for('arch_list', brand='amd') }}">
+                Изучить архитектуры AMD →
+            </a>
+        </article>
+    </div>
+</section>
+
+<!-- ВЕРДИКТ ПОД ЗАДАЧУ -->
+<section class="section">
+    <div class="section-label">Итоговый вывод</div>
+    <h2 class="section-title">Что выбрать под вашу задачу</h2>
+
+    <div class="hero-card verdict-box" id="verdictBox">
+        <h3 id="verdictTitle">Вывод для задачи: Игры и FPS</h3>
+        <p id="verdictText" style="margin-bottom: 16px;"></p>
+        <ul class="arch-list" id="verdictReasons" style="margin-bottom: 0;"></ul>
+    </div>
+
+    <div class="action-buttons" style="margin-top: 32px;">
+        <a class="btn btn-primary" href="{{ url_for('quiz') }}">Подобрать процессор через квиз</a>
+        <a class="btn btn-ghost" href="{{ url_for('arch_list', brand='intel') }}">Об Intel</a>
+        <a class="btn btn-ghost" href="{{ url_for('arch_list', brand='amd') }}">Об AMD</a>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const BACKEND_CPUS = [
+        {% for c in list_cpus %}
+        {
+            id: {{ (c.id or c.slug or c.code or ('cpu-' ~ loop.index0))|string|tojson }},
+            name: {{ (c.name or c.model or c.title or 'Процессор')|string|tojson }},
+            brand: {{ (c.brand or c.vendor or c.manufacturer or '')|string|tojson }},
+            arch: {{ (c.arch or c.architecture or c.microarch or '')|string|tojson }},
+            cores: {{ (c.cores_threads or ((c.cores|string ~ ' / ' ~ c.threads|string) if (c.cores and c.threads) else (c.cores or c.threads or '')))|string|tojson }},
+            cache: {{ (c.cache or c.l3_cache or c.l3 or c.cache_size or c.cache_l3 or c.l3_size or '')|string|tojson }},
+            clock: {{ (c.clock or c.frequency or c.boost_clock or c.boost or c.freq or '')|string|tojson }},
+            tdp: {{ (c.tdp or c.power or c.wattage or '')|string|tojson }},
+            feature: {{ (c.feature or c.innovation or c.key_innovation or c.key_feature or '')|string|tojson }}
+        }{{ ',' if not loop.last }}
+        {% endfor %}
+    ];
+
+    const INIT_CPU1_ID = {{ init_c1|string|tojson }};
+    const INIT_CPU2_ID = {{ init_c2|string|tojson }};
+    const INIT_TASK_RAW = {{ init_t|string|tojson }};
+
+    const FALLBACK_CPUS = [
+        {
+            id: 'intel-i5-13600k',
+            name: 'Intel Core i5-13600K',
+            brand: 'Intel',
+            arch: 'Raptor Lake (Raptor Cove + Gracemont)',
+            cores: '14 (6P + 8E) / 20',
+            cache: '24 МБ L3 + 20 МБ L2',
+            clock: 'до 5.1 ГГц',
+            tdp: '125 Вт (PL2 181 Вт)',
+            feature: 'Гибридные P+E ядра, увеличенный кэш L2 и Ring Bus',
+            micro: [
+                '6 производительных P-ядер для игр и однопоточных задач',
+                '8 энергоэффективных E-ядер разгружают систему в фоновых процессах',
+                'Высокая частота буста и умеренная цена платформы LGA 1700'
+            ],
+            scores: { gaming: 84, productivity: 86, ai: 72, efficiency: 70, upgrade: 62 },
+            notes: {
+                gaming: 'Высокая частота и быстрые P-ядра дают отличный FPS, но кэш L3 уступает 3D V-Cache.',
+                productivity: '20 потоков и гибридная схема хорошо справляются с рендером и компиляцией.',
+                ai: 'Нет отдельного NPU, но AVX2 и быстрые ядра ускоряют лёгкий инференс на CPU.',
+                efficiency: 'В простое E-ядра экономят энергию, но под нагрузкой PL2 требует мощного охлаждения.',
+                upgrade: 'Сокет LGA 1700 завершён — апгрейд возможен только в пределах 12–14 поколений.'
+            }
+        },
+        {
+            id: 'intel-i9-14900k',
+            name: 'Intel Core i9-14900K',
+            brand: 'Intel',
+            arch: 'Raptor Lake Refresh (Raptor Cove + Gracemont)',
+            cores: '24 (8P + 16E) / 32',
+            cache: '36 МБ L3 + 32 МБ L2',
+            clock: 'до 6.0 ГГц',
+            tdp: '125 Вт (PL2 253 Вт)',
+            feature: 'Максимальный буст 6.0 ГГц и 24 гибридных ядра',
+            micro: [
+                '8 P-ядер с частотой до 6.0 ГГц — топ для однопоточных задач',
+                '16 E-ядер обеспечивают высокую многопоточную пропускную способность',
+                'Требует серьёзного охлаждения из-за высокого PL2'
+            ],
+            scores: { gaming: 88, productivity: 96, ai: 78, efficiency: 52, upgrade: 62 },
+            notes: {
+                gaming: 'Один из лидеров по FPS среди Intel благодаря 6 ГГц, но греется сильнее AMD X3D.',
+                productivity: '32 потока дают максимальную скорость рендера, сборки и экспорта видео.',
+                ai: 'Высокая CPU-производительность и AVX2, но без аппаратного NPU.',
+                efficiency: 'Высокое энергопотребление под нагрузкой — не лучший выбор для тихой сборки.',
+                upgrade: 'Платформа LGA 1700 без дальнейшего апгрейда процессоров.'
+            }
+        },
+        {
+            id: 'intel-ultra-7-265k',
+            name: 'Intel Core Ultra 7 265K',
+            brand: 'Intel',
+            arch: 'Arrow Lake (Lion Cove + Skymont)',
+            cores: '20 (8P + 12E) / 20',
+            cache: '30 МБ L3 + 36 МБ L2',
+            clock: 'до 5.5 ГГц',
+            tdp: '125 Вт (PL2 250 Вт)',
+            feature: 'Раздельные тайлы, NPU, рост IPC и снижение энергопотребления',
+            micro: [
+                'Новые P-ядра Lion Cove и E-ядра Skymont без Hyper-Threading, но с высоким IPC',
+                'Встроенный NPU для локального ИИ-инференса',
+                'Тайловая компоновка Foveros и сокет LGA 1851'
+            ],
+            scores: { gaming: 85, productivity: 92, ai: 90, efficiency: 78, upgrade: 82 },
+            notes: {
+                gaming: 'Высокий IPC и быстрые P-ядра, но в части игр решает кэш L3.',
+                productivity: '20 мощных ядер и высокая многопоточная эффективность в монтаже и коде.',
+                ai: 'Встроенный NPU разгружает CPU при работе с ИИ-ассистентами и шумоподавлением.',
+                efficiency: 'Заметно холоднее и экономичнее прошлых поколений за счёт тайлов и нового техпроцесса.',
+                upgrade: 'Новая платформа LGA 1851 с запасом под будущие обновления.'
+            }
+        },
+        {
+            id: 'intel-ultra-9-285k',
+            name: 'Intel Core Ultra 9 285K',
+            brand: 'Intel',
+            arch: 'Arrow Lake (Lion Cove + Skymont)',
+            cores: '24 (8P + 16E) / 24',
+            cache: '36 МБ L3 + 40 МБ L2',
+            clock: 'до 5.7 ГГц',
+            tdp: '125 Вт (PL2 250 Вт)',
+            feature: 'Флагман Arrow Lake: 24 ядра, NPU и высокая энергоэффективность',
+            micro: [
+                '8 P-ядер Lion Cove с рекордным IPC',
+                '16 E-ядер Skymont для многопоточных нагрузок',
+                'Встроенный NPU и современный контроллер DDR5'
+            ],
+            scores: { gaming: 86, productivity: 96, ai: 92, efficiency: 80, upgrade: 85 },
+            notes: {
+                gaming: 'Уверенный уровень FPS, но в чистых игровых тестах 3D V-Cache может быть быстрее.',
+                productivity: 'Один из лучших CPU для многопоточного рендера и тяжёлой компиляции.',
+                ai: 'NPU + AVX + быстрая DDR5 делают его сильным выбором для локальных ИИ-задач.',
+                efficiency: 'Существенно ниже нагрев и потребление в сравнении с i9-14900K.',
+                upgrade: 'Актуальный сокет LGA 1851 и запас по платформе.'
+            }
+        },
+        {
+            id: 'intel-panther-lake',
+            name: 'Intel Panther Lake',
+            brand: 'Intel',
+            arch: 'Panther Lake (Cougar Cove + Darkmont, Intel 18A)',
+            cores: 'P + E + LP-E (гибридная схема)',
+            cache: 'Увеличенный L2/L3 + кэш-иерархия',
+            clock: 'высокий буст (зависит от SKU)',
+            tdp: '15–45 Вт (мобильные/энергоэффективные)',
+            feature: 'Техпроцесс Intel 18A, новая графика Arc (Xe3) и обновлённый NPU',
+            micro: [
+                'Техпроцесс Intel 18A с RibbonFET и PowerVia',
+                'Гибридные ядра с низковольтными LP-E для долгой автономности',
+                'Мощная встроенная графика Arc и ИИ-блок NPU'
+            ],
+            scores: { gaming: 78, productivity: 84, ai: 95, efficiency: 94, upgrade: 80 },
+            notes: {
+                gaming: 'Хороший уровень для мобильных и компактных систем со встроенной Arc-графикой.',
+                productivity: 'Отлично подходит для ноутбуков и рабочих станций среднего размера.',
+                ai: 'Один из лидеров по локальному ИИ за счёт NPU и энергоэффективности 18A.',
+                efficiency: 'Максимальная энергоэффективность благодаря 18A и LP-E ядрам.',
+                upgrade: 'Перспективная платформа 2026 года.'
+            }
+        },
+        {
+            id: 'amd-ryzen-7-5800x3d',
+            name: 'AMD Ryzen 7 5800X3D',
+            brand: 'AMD',
+            arch: 'Zen 3 + 3D V-Cache',
+            cores: '8 / 16',
+            cache: '96 МБ L3 (3D V-Cache)',
+            clock: 'до 4.5 ГГц',
+            tdp: '105 Вт',
+            feature: 'Вертикальный кэш 3D V-Cache поверх CCD',
+            micro: [
+                'Один 8-ядерный CCD с общим L3-кэшем 96 МБ',
+                '3D V-Cache резко снижает задержки в играх',
+                'Чиплетная компоновка с отдельным I/O-кристаллом'
+            ],
+            scores: { gaming: 93, productivity: 74, ai: 62, efficiency: 74, upgrade: 55 },
+            notes: {
+                gaming: 'Легендарный игровой процессор: 96 МБ кэша дают стабильный FPS без просадок.',
+                productivity: '8 ядер достаточно для офиса и умеренного монтажа, но уступает 16-ядерным.',
+                ai: 'Нет AVX-512 и NPU, подходит только для лёгких CPU-задач.',
+                efficiency: 'Умеренный TDP и хорошая производительность на ватт в играх.',
+                upgrade: 'Платформа AM4 устарела, дальнейший апгрейд ограничен.'
+            }
+        },
+        {
+            id: 'amd-ryzen-7-7800x3d',
+            name: 'AMD Ryzen 7 7800X3D',
+            brand: 'AMD',
+            arch: 'Zen 4 + 3D V-Cache',
+            cores: '8 / 16',
+            cache: '96 МБ L3 (3D V-Cache)',
+            clock: 'до 5.0 ГГц',
+            tdp: '120 Вт',
+            feature: '3D V-Cache второго поколения и чиплет CCD + IOD',
+            micro: [
+                '8 ядер Zen 4 с SMT и общим кэшем 96 МБ',
+                '3D V-Cache минимизирует промахи кэша в играх',
+                'Infinity Fabric связывает CCD и IOD'
+            ],
+            scores: { gaming: 97, productivity: 82, ai: 74, efficiency: 84, upgrade: 88 },
+            notes: {
+                gaming: 'Один из лучших игровых CPU: огромный кэш даёт минимальные задержки и высокий 1% low FPS.',
+                productivity: '8 быстрых ядер Zen 4 хорошо справляются с монтажом и кодом.',
+                ai: 'Поддержка AVX-512 ускоряет векторизацию, но без выделенного NPU.',
+                efficiency: 'Отличный баланс FPS на ватт — не требует экстремального охлаждения.',
+                upgrade: 'Платформа AM5 с долгосрочной поддержкой и апгрейдом до Zen 5/6.'
+            }
+        },
+        {
+            id: 'amd-ryzen-9-7950x',
+            name: 'AMD Ryzen 9 7950X',
+            brand: 'AMD',
+            arch: 'Zen 4 (2 × CCD + IOD)',
+            cores: '16 / 32',
+            cache: '64 МБ L3',
+            clock: 'до 5.7 ГГц',
+            tdp: '170 Вт',
+            feature: 'Два 8-ядерных чиплета CCD и поддержка AVX-512',
+            micro: [
+                '16 полноценных ядер Zen 4 с 32 потоками',
+                'Чиплетная компоновка с двумя CCD и кристаллом ввода-вывода IOD',
+                'Поддержка AVX-512 для рабочих станций'
+            ],
+            scores: { gaming: 86, productivity: 97, ai: 84, efficiency: 72, upgrade: 88 },
+            notes: {
+                gaming: 'Высокий FPS, но в отдельных играх межкристальные задержки чуть выше, чем у X3D.',
+                productivity: '32 потока — монстр рендера, компиляции и 3D-моделирования.',
+                ai: 'AVX-512 и высокая векторная производительность помогают в локальных расчётах.',
+                efficiency: 'Мощный, но горячий под полной нагрузкой (170 Вт).',
+                upgrade: 'AM5 с длинной жизненной линией и поддержкой будущих поколений.'
+            }
+        },
+        {
+            id: 'amd-ryzen-7-9700x',
+            name: 'AMD Ryzen 7 9700X',
+            brand: 'AMD',
+            arch: 'Zen 5 (TSMC 4nm)',
+            cores: '8 / 16',
+            cache: '32 МБ L3',
+            clock: 'до 5.5 ГГц',
+            tdp: '65 Вт',
+            feature: 'Полноширинный AVX-512 и рост IPC в Zen 5',
+            micro: [
+                'Новое ядро Zen 5 с увеличенной пропускной способностью фроненда',
+                'Полноценный AVX-512 ускоряет ИИ и вычисления',
+                'Низкий TDP 65 Вт'
+            ],
+            scores: { gaming: 87, productivity: 90, ai: 86, efficiency: 92, upgrade: 90 },
+            notes: {
+                gaming: 'Высокий IPC и 32 МБ L3 дают стабильный FPS, но 7800X3D/9800X3D в играх быстрее.',
+                productivity: '8 ядер Zen 5 с AVX-512 отлично работают в коде, монтаже и инженерных задачах.',
+                ai: 'Полный AVX-512 и быстрая DDR5 заметно ускоряют CPU-инференс.',
+                efficiency: 'Очень экономичный 65-ваттный процессор с низким нагревом.',
+                upgrade: 'Актуальная AM5 с запасом на будущее.'
+            }
+        },
+        {
+            id: 'amd-ryzen-9-9950x',
+            name: 'AMD Ryzen 9 9950X',
+            brand: 'AMD',
+            arch: 'Zen 5 (2 × CCD + IOD, TSMC 4nm)',
+            cores: '16 / 32',
+            cache: '64 МБ L3',
+            clock: 'до 5.7 ГГц',
+            tdp: '170 Вт',
+            feature: 'Zen 5 + два CCD + полноширинный AVX-512',
+            micro: [
+                '16 ядер Zen 5 и 32 потока — пик многопоточной производительности',
+                'Улучшенный фроненд и FPU для научных и ИИ-задач',
+                'Чиплетная архитектура CCD + IOD и Infinity Fabric'
+            ],
+            scores: { gaming: 87, productivity: 99, ai: 90, efficiency: 74, upgrade: 92 },
+            notes: {
+                gaming: 'Отличный FPS, но чистые игровые преимущества лучше раскрывает 3D V-Cache-версия.',
+                productivity: 'Максимальная многопоточная мощность для рендера, симуляций и компиляции.',
+                ai: 'AVX-512 и 32 потока делают его отличным для тяжёлого CPU-инференса.',
+                efficiency: 'Высокая производительность на ватт, но пиковый TDP требует СЖО.',
+                upgrade: 'Флагман AM5 с длительной поддержкой платформы.'
+            }
+        },
+        {
+            id: 'amd-ryzen-7-9800x3d',
+            name: 'AMD Ryzen 7 9800X3D',
+            brand: 'AMD',
+            arch: 'Zen 5 + 3D V-Cache (2-го поколения)',
+            cores: '8 / 16',
+            cache: '96 МБ L3 (3D V-Cache)',
+            clock: 'до 5.2 ГГц',
+            tdp: '120 Вт',
+            feature: '3D V-Cache под CCD и полноценный разгон в Zen 5',
+            micro: [
+                'Кэш V-Cache теперь расположен под вычислительным кристаллом — лучше охлаждение',
+                'Высокий IPC Zen 5 и частота до 5.2 ГГц',
+                'Лучший баланс игр и повседневной многопоточности'
+            ],
+            scores: { gaming: 100, productivity: 88, ai: 84, efficiency: 86, upgrade: 92 },
+            notes: {
+                gaming: 'Абсолютный лидер игр: 96 МБ кэша + Zen 5 дают максимальный FPS и ровный фреймтайм.',
+                productivity: '8 быстрых ядер Zen 5 легко закрывают монтаж, код и работу с 3D.',
+                ai: 'AVX-512 и высокая частота помогают в локальных ИИ-задачах.',
+                efficiency: 'Энергоэффективный и холоднее предыдущих X3D-моделей.',
+                upgrade: 'Лучший выбор на AM5 с запасом на годы.'
+            }
+        }
+    ];
+
+    const CPU_MAP = {};
+
+    function inferBrand(name, brand) {
+        const s = ((brand || '') + ' ' + (name || '')).toLowerCase();
+        if (s.includes('amd') || s.includes('ryzen') || s.includes('zen') || s.includes('athlon')) return 'AMD';
+        return 'Intel';
+    }
+
+    function ensureUnits(val, unit) {
+        if (val === null || val === undefined) return '—';
+        const str = String(val).trim();
+        if (!str || str === '—') return '—';
+        const low = str.toLowerCase();
+        if (unit === 'МБ' && (low.includes('мб') || low.includes('mb') || low.includes('кб') || low.includes('kb') || low.includes('гб') || low.includes('gb'))) return str;
+        if (unit === 'ГГц' && (low.includes('ггц') || low.includes('ghz') || low.includes('мгц') || low.includes('mhz'))) return str;
+        if (unit === 'Вт' && (low.includes('вт') || low.includes('w'))) return str;
+        return str + ' ' + unit;
+    }
+
+    function normalizeCpu(cpu) {
+        const name = cpu.name || 'Процессор';
+        const brand = cpu.brand || inferBrand(name, cpu.brand);
+        const isAmd = brand.toLowerCase().includes('amd');
+        const defaultArch = isAmd ? 'AMD Zen' : 'Intel Core / Lake';
+        const existing = CPU_MAP[cpu.id];
+
+        if (existing) {
+            return Object.assign({}, existing, {
+                name: cpu.name || existing.name,
+                brand: cpu.brand || existing.brand,
+                arch: cpu.arch || existing.arch,
+                cores: cpu.cores || existing.cores,
+                cache: cpu.cache ? ensureUnits(cpu.cache, 'МБ') : existing.cache,
+                clock: cpu.clock ? ensureUnits(cpu.clock, 'ГГц') : existing.clock,
+                tdp: cpu.tdp ? ensureUnits(cpu.tdp, 'Вт') : existing.tdp,
+                feature: cpu.feature || existing.feature
+            });
+        }
+
+        const cacheStr = ensureUnits(cpu.cache, 'МБ');
+        const clockStr = ensureUnits(cpu.clock, 'ГГц');
+        const tdpStr = ensureUnits(cpu.tdp, 'Вт');
+
+        return {
+            id: cpu.id,
+            name: name,
+            brand: brand,
+            arch: cpu.arch || defaultArch,
+            cores: cpu.cores || '—',
+            cache: cacheStr,
+            clock: clockStr,
+            tdp: tdpStr,
+            feature: cpu.feature || (isAmd ? 'Чиплетная компоновка / Infinity Fabric' : 'Гибридные ядра P+E / Ring Bus'),
+            micro: [
+                'Микроархитектура: ' + (cpu.arch || defaultArch),
+                'Ядра/потоки: ' + (cpu.cores || '—') + ', кэш: ' + cacheStr,
+                'Особенность: ' + (cpu.feature || (isAmd ? 'Чиплеты CCD/IOD' : 'Гибридные P+E ядра'))
+            ],
+            scores: isAmd
+                ? { gaming: 86, productivity: 84, ai: 78, efficiency: 80, upgrade: 85 }
+                : { gaming: 85, productivity: 86, ai: 80, efficiency: 76, upgrade: 78 },
+            notes: {
+                gaming: isAmd ? 'Zen-архитектура с быстрым кэшем и Infinity Fabric.' : 'Высокая частота и гибридные P+E ядра.',
+                productivity: isAmd ? 'Масштабируется числом ядер и чиплетами CCD.' : 'E-ядра дают хорошую многопоточную пропускную способность.',
+                ai: isAmd ? 'Векторные блоки Zen и быстрая память DDR5.' : 'Гибридные ядра и встроенные ускорители.',
+                efficiency: isAmd ? 'Тонкий техпроцесс и чиплетная компоновка.' : 'E-ядра снижают энергопотребление в фоне.',
+                upgrade: isAmd ? 'Платформа AM5 с долгосрочной поддержкой.' : 'Современная платформа Intel.'
+            }
+        };
+    }
+
+    FALLBACK_CPUS.forEach(c => { CPU_MAP[c.id] = c; });
+
+    if (Array.isArray(BACKEND_CPUS)) {
+        BACKEND_CPUS.forEach(c => {
+            if (!c || !c.id) return;
+            CPU_MAP[c.id] = normalizeCpu(c);
+        });
+    }
+
+    function resolveCpuId(id) {
+        if (!id) return '';
+        if (CPU_MAP[id]) return id;
+        const low = String(id).toLowerCase();
+        const found = Object.values(CPU_MAP).find(c =>
+            c.id.toLowerCase().includes(low) || c.name.toLowerCase().includes(low)
+        );
+        return found ? found.id : '';
+    }
+
+    const ALL_CPUS = Object.values(CPU_MAP);
+
+    const select1 = document.getElementById('cpu1');
+    const select2 = document.getElementById('cpu2');
+    const form = document.getElementById('compareForm');
+    const taskInput = document.getElementById('taskInput');
+    const pills = document.querySelectorAll('#taskFilter .filter-pill');
+
+    const urlParams = new URLSearchParams(window.location.search);
+
+    function populateSelects() {
+        [select1, select2].forEach(sel => {
+            sel.innerHTML = '';
+            ALL_CPUS.forEach(cpu => {
+                const opt = document.createElement('option');
+                opt.value = cpu.id;
+                opt.textContent = cpu.name + ' (' + cpu.brand + ')';
+                sel.appendChild(opt);
+            });
+        });
+
+        const raw1 = resolveCpuId(INIT_CPU1_ID || urlParams.get('cpu1')) || 'intel-ultra-7-265k';
+        const raw2 = resolveCpuId(INIT_CPU2_ID || urlParams.get('cpu2')) || 'amd-ryzen-7-7800x3d';
+
+        select1.value = CPU_MAP[raw1] ? raw1 : ALL_CPUS[0].id;
+        select2.value = CPU_MAP[raw2] ? raw2 : ALL_CPUS[Math.min(1, ALL_CPUS.length - 1)].id;
+    }
+
+    const TASK_INFO = {
+        gaming: { label: 'Игры и FPS', focus: 'кэш L3, IPC и частоту буста' },
+        productivity: { label: 'Рендер и многопоточность', focus: 'число потоков, компоновку и пропускную способность' },
+        ai: { label: 'ИИ и нейросети', focus: 'NPU, векторные инструкции и память' },
+        efficiency: { label: 'Энергоэффективность', focus: 'TDP, техпроцесс и фоновые E-ядра' },
+        upgrade: { label: 'Апгрейд платформы', focus: 'сокет, срок жизни платформы и запас производительности' }
+    };
+
+    let activeTask = (INIT_TASK_RAW && TASK_INFO[INIT_TASK_RAW]) ? INIT_TASK_RAW
+        : (urlParams.get('task') && TASK_INFO[urlParams.get('task')] ? urlParams.get('task') : 'gaming');
+
+    function setTaskUI(task) {
+        activeTask = task;
+        taskInput.value = task;
+        pills.forEach(p => {
+            const isMatch = p.dataset.task === task;
+            p.classList.toggle('btn-primary', isMatch);
+            p.classList.toggle('btn-ghost', !isMatch);
+            p.classList.toggle('is-active', isMatch);
+        });
+    }
+
+    function renderCard(cpu, prefix) {
+        const isAmd = cpu.brand.toLowerCase().includes('amd');
+        const card = document.getElementById('card' + prefix);
+        card.classList.remove('arch-intel', 'arch-amd');
+        card.classList.add(isAmd ? 'arch-amd' : 'arch-intel');
+
+        document.getElementById('badge' + prefix).textContent = isAmd ? 'AMD' : 'Intel';
+        document.getElementById('title' + prefix).textContent = cpu.name;
+
+        const list = document.getElementById('list' + prefix);
+        list.innerHTML = '';
+        const items = [
+            '<strong>Микроархитектура:</strong> ' + cpu.arch,
+            '<strong>Ключевая особенность:</strong> ' + cpu.feature,
+            '<strong>Сильная сторона в задаче «' + TASK_INFO[activeTask].label + '»:</strong> ' + cpu.notes[activeTask]
+        ];
+        cpu.micro.forEach(m => {
+            items.push(m);
+        });
+
+        items.forEach(html => {
+            const li = document.createElement('li');
+            li.innerHTML = html;
+            list.appendChild(li);
+        });
+
+        const btn = document.getElementById('btn' + prefix);
+        btn.className = 'arch-btn ' + (isAmd ? 'arch-btn-amd' : 'arch-btn-intel');
+        btn.href = isAmd ? "{{ url_for('arch_list', brand='amd') }}" : "{{ url_for('arch_list', brand='intel') }}";
+        btn.textContent = isAmd ? 'Изучить архитектуры AMD →' : 'Изучить архитектуры Intel →';
+    }
+
+    function renderAll() {
+        const c1 = CPU_MAP[select1.value] || ALL_CPUS[0];
+        const c2 = CPU_MAP[select2.value] || ALL_CPUS[1] || ALL_CPUS[0];
+
+        document.getElementById('colCpu1').textContent = c1.name;
+        document.getElementById('colCpu2').textContent = c2.name;
+
+        document.getElementById('valBrand1').textContent = c1.brand;
+        document.getElementById('valBrand2').textContent = c2.brand;
+
+        document.getElementById('valArch1').textContent = c1.arch;
+        document.getElementById('valArch2').textContent = c2.arch;
+
+        document.getElementById('valCores1').textContent = c1.cores;
+        document.getElementById('valCores2').textContent = c2.cores;
+
+        document.getElementById('valCache1').textContent = c1.cache;
+        document.getElementById('valCache2').textContent = c2.cache;
+
+        document.getElementById('valClock1').textContent = c1.clock;
+        document.getElementById('valClock2').textContent = c2.clock;
+
+        document.getElementById('valTdp1').textContent = c1.tdp;
+        document.getElementById('valTdp2').textContent = c2.tdp;
+
+        document.getElementById('valFeature1').textContent = c1.feature;
+        document.getElementById('valFeature2').textContent = c2.feature;
+
+        const s1 = c1.scores[activeTask];
+        const s2 = c2.scores[activeTask];
+
+        const scoreCell1 = document.getElementById('valScore1');
+        const scoreCell2 = document.getElementById('valScore2');
+
+        scoreCell1.innerHTML = '<strong>' + s1 + ' / 100</strong>' + (s1 > s2 + 2 ? ' <span class="section-label" style="margin:0 0 0 8px;padding:3px 10px;font-size:0.65rem;">Лучше</span>' : '');
+        scoreCell2.innerHTML = '<strong>' + s2 + ' / 100</strong>' + (s2 > s1 + 2 ? ' <span class="section-label" style="margin:0 0 0 8px;padding:3px 10px;font-size:0.65rem;">Лучше</span>' : '');
+
+        renderCard(c1, 'Cpu1');
+        renderCard(c2, 'Cpu2');
+
+        const taskLabel = TASK_INFO[activeTask].label;
+        const verdictTitle = document.getElementById('verdictTitle');
+        const verdictText = document.getElementById('verdictText');
+        const verdictReasons = document.getElementById('verdictReasons');
+
+        let winner = null;
+        let loser = null;
+        if (s1 > s2 + 2) { winner = c1; loser = c2; }
+        else if (s2 > s1 + 2) { winner = c2; loser = c1; }
+
+        if (winner) {
+            verdictTitle.textContent = 'Вывод для задачи «' + taskLabel + '»: побеждает ' + winner.name;
+            verdictText.textContent =
+                winner.name + ' (' + winner.arch + ') набирает ' + winner.scores[activeTask] + '/100 против ' +
+                loser.scores[activeTask] + '/100 у ' + loser.name + '. ' +
+                winner.notes[activeTask] + ' При этом ' + loser.name + ' остаётся силён в другом: ' +
+                loser.notes[activeTask];
+        } else {
+            verdictTitle.textContent = 'Вывод для задачи «' + taskLabel + '»: паритет';
+            verdictText.textContent =
+                c1.name + ' и ' + c2.name + ' показывают близкие результаты (' + s1 + ' и ' + s2 + ' из 100). ' +
+                'Выбор зависит от нюансов микроархитектуры: ' + c1.notes[activeTask] + ' ' + c2.notes[activeTask];
+        }
+
+        const reasons = [
+            '<strong>' + c1.name + ':</strong> ' + c1.notes[activeTask],
+            '<strong>' + c2.name + ':</strong> ' + c2.notes[activeTask],
+            '<strong>На что смотреть в первую очередь:</strong> ' + TASK_INFO[activeTask].focus + '.'
+        ];
+        verdictReasons.innerHTML = reasons.map(r => '<li>' + r + '</li>').join('');
+
+        const newUrl = window.location.pathname + '?cpu1=' + encodeURIComponent(c1.id) + '&cpu2=' + encodeURIComponent(c2.id) + '&task=' + encodeURIComponent(activeTask);
+        window.history.replaceState(null, '', newUrl);
+    }
+
+    select1.addEventListener('change', renderAll);
+    select2.addEventListener('change', renderAll);
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        renderAll();
+    });
+
+    pills.forEach(pill => {
+        pill.addEventListener('click', function () {
+            setTaskUI(pill.dataset.task);
+            renderAll();
+        });
+    });
+
+    populateSelects();
+    setTaskUI(activeTask);
+    renderAll();
+})();
+</script>
+{% endblock %}

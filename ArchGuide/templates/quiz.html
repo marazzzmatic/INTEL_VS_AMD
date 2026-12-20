@@ -1,3 +1,356 @@
 {% extends "base.html" %}
 
-{% block title %} Квиз — ARCH.guide{% endblock %}
+{% block title %}Квиз: подбор процессора — ARCH.guide{% endblock %}
+
+{% block content %}
+<section class="section quiz-box">
+    <div class="section-label">Интерактивный подбор</div>
+    <h1 class="section-title">Что подойдёт конкретно вам?</h1>
+    <p class="hero-subtitle">
+        Ответьте на 4 вопроса — гид подберёт варианты Intel и AMD и объяснит выбор через особенности микроархитектуры.
+    </p>
+
+    <div class="quiz-progress">
+        <div class="quiz-progress-bar" id="quizProgress"></div>
+    </div>
+
+    <div id="quizSteps">
+        <!-- Шаг 1 -->
+        <div class="quiz-step is-active" data-step="1">
+            <div class="quiz-question">1. Для какой основной задачи выбираете процессор?</div>
+            <div class="quiz-options">
+                <button type="button" class="quiz-option" data-value="gaming">Игры в высоком FPS</button>
+                <button type="button" class="quiz-option" data-value="productivity">Монтаж, 3D, программирование, многозадачность</button>
+                <button type="button" class="quiz-option" data-value="ai">Локальные нейросети и ИИ-задачи</button>
+                <button type="button" class="quiz-option" data-value="office">Офис, учёба, тихая и экономная сборка</button>
+            </div>
+        </div>
+
+        <!-- Шаг 2 -->
+        <div class="quiz-step" data-step="2">
+            <div class="quiz-question">2. Какой бюджет на процессор?</div>
+            <div class="quiz-options">
+                <button type="button" class="quiz-option" data-value="budget">До 20 000 ₽ (базовый уровень)</button>
+                <button type="button" class="quiz-option" data-value="mid">20 000 – 40 000 ₽ (оптимальный баланс)</button>
+                <button type="button" class="quiz-option" data-value="high">Более 40 000 ₽ (максимум производительности)</button>
+            </div>
+        </div>
+
+        <!-- Шаг 3 -->
+        <div class="quiz-step" data-step="3">
+            <div class="quiz-question">3. Что для вас важнее?</div>
+            <div class="quiz-options">
+                <button type="button" class="quiz-option" data-value="fps">Максимальный FPS и минимальные задержки</button>
+                <button type="button" class="quiz-option" data-value="multi">Многопоточная скорость и рендер</button>
+                <button type="button" class="quiz-option" data-value="power">Низкое энергопотребление и нагрев</button>
+                <button type="button" class="quiz-option" data-value="upgrade">Долгосрочная платформа под апгрейд</button>
+            </div>
+        </div>
+
+        <!-- Шаг 4 -->
+        <div class="quiz-step" data-step="4">
+            <div class="quiz-question">4. Есть ли привязка к бренду или платформе?</div>
+            <div class="quiz-options">
+                <button type="button" class="quiz-option" data-value="intel">Предпочитаю Intel</button>
+                <button type="button" class="quiz-option" data-value="amd">Предпочитаю AMD</button>
+                <button type="button" class="quiz-option" data-value="any">Без разницы — важна эффективность</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="action-buttons quiz-nav" id="quizNav" style="margin-top: 28px;">
+        <button type="button" class="btn btn-ghost" id="prevBtn" style="visibility: hidden;">Назад</button>
+        <button type="button" class="btn btn-primary" id="nextBtn" disabled>Далее</button>
+    </div>
+
+    <!-- Блок результата -->
+    <div id="quizResult" style="display: none; text-align: left; margin-top: 32px;">
+        <div class="section-label">Персональная рекомендация</div>
+        <h2 class="section-title" id="resultTitle" style="margin-bottom: 16px;">Ваш оптимальный выбор</h2>
+        <p class="hero-subtitle" id="resultDesc" style="margin: 0 0 24px; max-width: none;"></p>
+
+        <div class="arch-grid" id="resultCards">
+            <article class="arch-card arch-intel" id="resCardIntel">
+                <div class="arch-header">
+                    <span class="arch-badge">Intel</span>
+                    <h3 id="resNameIntel">Модель Intel</h3>
+                </div>
+                <ul class="arch-list" id="resListIntel"></ul>
+                <a class="arch-btn arch-btn-intel" id="resBtnIntel" href="{{ url_for('arch_list', brand='intel') }}">
+                    Об архитектурах Intel →
+                </a>
+            </article>
+
+            <article class="arch-card arch-amd" id="resCardAmd">
+                <div class="arch-header">
+                    <span class="arch-badge">AMD</span>
+                    <h3 id="resNameAmd">Модель AMD</h3>
+                </div>
+                <ul class="arch-list" id="resListAmd"></ul>
+                <a class="arch-btn arch-btn-amd" id="resBtnAmd" href="{{ url_for('arch_list', brand='amd') }}">
+                    Об архитектурах AMD →
+                </a>
+            </article>
+        </div>
+
+        <div class="hero-card verdict-box" style="margin-top: 28px;">
+            <h3>Почему именно эти варианты</h3>
+            <ul class="arch-list" id="resultReasons" style="margin-bottom: 0;"></ul>
+        </div>
+
+        <div class="action-buttons" style="margin-top: 28px;">
+            <a class="btn btn-primary" id="compareLink" href="{{ url_for('compare') }}">Сравнить эти процессоры</a>
+            <button type="button" class="btn btn-ghost" id="restartQuiz">Пройти заново</button>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const steps = Array.from(document.querySelectorAll('.quiz-step'));
+    const progress = document.getElementById('quizProgress');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const nav = document.getElementById('quizNav');
+    const resultBox = document.getElementById('quizResult');
+
+    const resultTitle = document.getElementById('resultTitle');
+    const resultDesc = document.getElementById('resultDesc');
+    const resNameIntel = document.getElementById('resNameIntel');
+    const resNameAmd = document.getElementById('resNameAmd');
+    const resListIntel = document.getElementById('resListIntel');
+    const resListAmd = document.getElementById('resListAmd');
+    const resultReasons = document.getElementById('resultReasons');
+    const compareLink = document.getElementById('compareLink');
+    const restartBtn = document.getElementById('restartQuiz');
+
+    let current = 0;
+    const answers = {};
+
+    function updateUI() {
+        steps.forEach((step, idx) => {
+            step.classList.toggle('is-active', idx === current);
+        });
+
+        if (steps.length > 0) {
+            progress.style.width = ((current + 1) / steps.length) * 100 + '%';
+        }
+
+        prevBtn.style.visibility = current === 0 ? 'hidden' : 'visible';
+        nextBtn.textContent = current === steps.length - 1 ? 'Показать результат' : 'Далее';
+
+        const step = steps[current];
+        if (step) {
+            const selected = step.querySelector('.quiz-option.is-selected');
+            nextBtn.disabled = !selected;
+        }
+    }
+
+    steps.forEach(step => {
+        step.querySelectorAll('.quiz-option').forEach(btn => {
+            btn.addEventListener('click', () => {
+                step.querySelectorAll('.quiz-option').forEach(b => b.classList.remove('is-selected'));
+                btn.classList.add('is-selected');
+                answers[step.dataset.step] = btn.dataset.value;
+                nextBtn.disabled = false;
+            });
+        });
+    });
+
+    prevBtn.addEventListener('click', () => {
+        if (current > 0) {
+            current--;
+            updateUI();
+        }
+    });
+
+    nextBtn.addEventListener('click', () => {
+        if (current < steps.length - 1) {
+            current++;
+            updateUI();
+        } else {
+            showResult();
+        }
+    });
+
+    function getRecommendations(task, priority, brandPref) {
+        const rec = {
+            intelName: 'Intel Core Ultra 7 265K',
+            intelCpuId: 'intel-ultra-7-265k',
+            intelArch: 'Arrow Lake (Lion Cove + Skymont), LGA 1851',
+            intelPoints: [],
+            amdName: 'AMD Ryzen 7 7800X3D',
+            amdCpuId: 'amd-ryzen-7-7800x3d',
+            amdArch: 'Zen 4 + 3D V-Cache, AM5',
+            amdPoints: [],
+            reasonText: '',
+            reasons: []
+        };
+
+        if (task === 'gaming' || priority === 'fps') {
+            rec.amdName = 'AMD Ryzen 7 7800X3D / 9800X3D';
+            rec.amdCpuId = 'amd-ryzen-7-7800x3d';
+            rec.amdArch = 'Zen 4/5 + 3D V-Cache (96 МБ L3)';
+            rec.amdPoints = [
+                '<strong>Микроархитектура:</strong> 3D V-Cache (96 МБ L3) резко снижает промахи кэша',
+                '<strong>Почему для игр:</strong> минимальные задержки и высокий 1% low FPS',
+                '<strong>Платформа:</strong> AM5 с долгосрочной поддержкой апгрейда'
+            ];
+
+            rec.intelName = 'Intel Core Ultra 7 265K / i5-13600K';
+            rec.intelCpuId = 'intel-ultra-7-265k';
+            rec.intelArch = 'Arrow Lake / Raptor Lake (P+E ядра)';
+            rec.intelPoints = [
+                '<strong>Микроархитектура:</strong> гибридные P+E ядра и высокий IPC',
+                '<strong>Почему для игр:</strong> высокая частота буста, а E-ядра забирают фон (стрим, Discord)',
+                '<strong>Особенность:</strong> в чистых играх уступает 3D V-Cache, но сильнее в многозадачности'
+            ];
+
+            rec.reasonText = 'В играх ключевую роль играют кэш L3 и задержки доступа к памяти. AMD с 3D V-Cache даёт самый ровный фреймтайм, а Intel с высоким IPC и гибридными ядрами отлично держит фоновые задачи.';
+            rec.reasons = [
+                'Большой кэш L3 у AMD сокращает обращения к медленной RAM и просадки FPS',
+                'У Intel E-ядра разгружают P-ядра, когда параллельно работают браузер, запись и мессенджеры',
+                'Если в приоритете апгрейд платформы — AM5 даёт длинную жизненную линию, LGA 1851 — новую тайловую платформу'
+            ];
+        } else if (task === 'productivity' || priority === 'multi') {
+            rec.intelName = 'Intel Core Ultra 9 285K / i9-14900K';
+            rec.intelCpuId = 'intel-ultra-9-285k';
+            rec.intelArch = 'Arrow Lake / Raptor Lake Refresh (24 ядра)';
+            rec.intelPoints = [
+                '<strong>Микроархитектура:</strong> 8 P-ядер + 16 E-ядер дают до 32 потоков',
+                '<strong>Почему для рендера:</strong> максимальная многопоточная пропускная способность',
+                '<strong>Особенность:</strong> E-ядра эффективно закрывают фоновые компиляции и экспорт'
+            ];
+
+            rec.amdName = 'AMD Ryzen 9 9950X / 7950X';
+            rec.amdCpuId = 'amd-ryzen-9-9950x';
+            rec.amdArch = 'Zen 5 / Zen 4 (2 × CCD + IOD, 16 ядер / 32 потока)';
+            rec.amdPoints = [
+                '<strong>Микроархитектура:</strong> 16 полноценных ядер Zen и чиплетная компоновка CCD+IOD',
+                '<strong>Почему для рендера:</strong> высокая предсказуемая производительность на ядро и AVX-512',
+                '<strong>Особенность:</strong> отлично масштабируется в 3D-моделировании и научных расчётах'
+            ];
+
+            rec.reasonText = 'В многопоточных задачах решают число потоков, IPC и пропускная способность подсистемы памяти. Intel берёт числом E-ядер, а AMD — 16 полноценными ядрами Zen и поддержкой AVX-512.';
+            rec.reasons = [
+                'Большее число потоков напрямую ускоряет рендер, компиляцию и экспорт видео',
+                'Чиплеты CCD у AMD упрощают масштабирование ядер без огромного монолитного кристалла',
+                'Гибридные E-ядра Intel освобождают P-ядра от фоновых задач'
+            ];
+        } else if (task === 'ai') {
+            rec.intelName = 'Intel Core Ultra 9 285K / 7 265K (с NPU)';
+            rec.intelCpuId = 'intel-ultra-9-285k';
+            rec.intelArch = 'Arrow Lake + встроенный NPU';
+            rec.intelPoints = [
+                '<strong>Микроархитектура:</strong> выделенный NPU разгружает CPU и GPU при ИИ-инференсе',
+                '<strong>Почему для ИИ:</strong> локальные ассистенты, шумоподавление и обработка видео',
+                '<strong>Память:</strong> поддержка быстрой DDR5 ускоряет загрузку весов моделей'
+            ];
+
+            rec.amdName = 'AMD Ryzen 9 9950X / Ryzen 7 9700X';
+            rec.amdCpuId = 'amd-ryzen-9-9950x';
+            rec.amdArch = 'Zen 5 + полноширинный AVX-512';
+            rec.amdPoints = [
+                '<strong>Микроархитектура:</strong> полноценный AVX-512 и увеличенный FPU',
+                '<strong>Почему для ИИ:</strong> высокая векторная производительность на CPU',
+                '<strong>Особенность:</strong> 16 ядер / 32 потока для параллельных расчётов'
+            ];
+
+            rec.reasonText = 'Для локального ИИ важны NPU/векторные блоки и быстрая память. Intel Core Ultra содержит отдельный NPU, а AMD Zen 5 даёт полноширинный AVX-512 и высокую CPU-производительность.';
+            rec.reasons = [
+                'NPU у Intel снимает нагрузку с CPU/GPU при работе с лёгкими локальными моделями',
+                'AVX-512 у AMD ускоряет матричные и векторные операции',
+                'Скорость DDR5 напрямую влияет на загрузку и инференс моделей'
+            ];
+        } else {
+            rec.intelName = 'Intel Core Ultra 5 / Core i5';
+            rec.intelCpuId = 'intel-i5-13600k';
+            rec.intelArch = 'Гибридная схема P+E, низкий нагрев';
+            rec.intelPoints = [
+                '<strong>Микроархитектура:</strong> E-ядра экономят энергию в простое и офисе',
+                '<strong>Почему для офиса:</strong> тихая работа, низкий TDP и быстрый отклик',
+                '<strong>Графика:</strong> встроенного iGPU хватает для мультимедиа и офиса'
+            ];
+
+            rec.amdName = 'AMD Ryzen 5 8600G / Ryzen 7 7700';
+            rec.amdCpuId = 'amd-ryzen-7-9700x';
+            rec.amdArch = 'Zen 4 / Zen 5 (TSMC, 65 Вт)';
+            rec.amdPoints = [
+                '<strong>Микроархитектура:</strong> тонкий техпроцесс и низкий TDP 65 Вт',
+                '<strong>Почему для офиса:</strong> холодный и тихий процессор',
+                '<strong>Графика:</strong> встроенное ядро закрывает базовые задачи без дискретной карты'
+            ];
+
+            rec.reasonText = 'Для офиса и учёбы важны низкий нагрев, тишина и адекватное энергопотребление. Гибридные E-ядра Intel и экономичный техпроцесс AMD Zen обеспечивают комфортную повседневную работу.';
+            rec.reasons = [
+                'Низкий TDP позволяет обойтись простым и тихим охлаждением',
+                'Встроенная графика закрывает офис, видео и лёгкие задачи',
+                'Энергоэффективные ядра снижают расход в простое'
+            ];
+        }
+
+        if (brandPref === 'intel') {
+            rec.intelPoints.push('<strong>Ваш выбор:</strong> Intel — платформа с гибридными ядрами и сильной многозадачностью');
+        } else if (brandPref === 'amd') {
+            rec.amdPoints.push('<strong>Ваш выбор:</strong> AMD — чиплеты, 3D V-Cache и долгосрочный сокет AM5');
+        }
+
+        if (answers['2'] === 'budget') {
+            rec.reasons.push('В бюджетном сегменте разумно смотреть на средние модели с достаточным кэшем L3, а не на флагманы');
+        } else if (answers['2'] === 'high') {
+            rec.reasons.push('При высоком бюджете раскрываются старшие модели с максимальным кэшем и числом ядер');
+        }
+
+        return rec;
+    }
+
+    function showResult() {
+        steps.forEach(s => s.classList.remove('is-active'));
+        nav.style.display = 'none';
+        resultBox.style.display = 'block';
+        progress.style.width = '100%';
+
+        const task = answers['1'] || 'gaming';
+        const priority = answers['3'] || 'fps';
+        const brandPref = answers['4'] || 'any';
+
+        const rec = getRecommendations(task, priority, brandPref);
+
+        resultTitle.textContent = 'Рекомендация для ваших задач';
+        resultDesc.textContent = rec.reasonText;
+
+        resNameIntel.textContent = rec.intelName;
+        resNameAmd.textContent = rec.amdName;
+
+        resListIntel.innerHTML = rec.intelPoints.map(p => '<li>' + p + '</li>').join('');
+        resListAmd.innerHTML = rec.amdPoints.map(p => '<li>' + p + '</li>').join('');
+
+        resultReasons.innerHTML = rec.reasons.map(r => '<li>' + r + '</li>').join('');
+
+        const taskParam = ['gaming', 'productivity', 'ai', 'efficiency'].includes(task) ? task : 'gaming';
+        compareLink.href = "{{ url_for('compare') }}" +
+            "?cpu1=" + encodeURIComponent(rec.intelCpuId) +
+            "&cpu2=" + encodeURIComponent(rec.amdCpuId) +
+            "&task=" + encodeURIComponent(taskParam);
+
+        resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    restartBtn.addEventListener('click', () => {
+        current = 0;
+        Object.keys(answers).forEach(k => delete answers[k]);
+        steps.forEach(step => {
+            step.querySelectorAll('.quiz-option').forEach(b => b.classList.remove('is-selected'));
+        });
+        resultBox.style.display = 'none';
+        nav.style.display = 'flex';
+        updateUI();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    updateUI();
+})();
+</script>
+{% endblock %}

@@ -1,3 +1,290 @@
 {% extends "base.html" %}
 
-{% block title %}{{ arch.name }} — ARCH.guide{% endblock %}
+{% block title %}
+{% if arch %}{{ arch.name }} — ARCH.guide{% else %}Детали архитектуры — ARCH.guide{% endif %}
+{% endblock %}
+
+{% block content %}
+{# Определение бренда без учёта регистра #}
+{% set raw_brand = '' %}
+{% if arch is defined and arch %}
+    {% if arch.brand is defined and arch.brand %}{% set raw_brand = arch.brand %}
+    {% elif arch.vendor is defined and arch.vendor %}{% set raw_brand = arch.vendor %}
+    {% elif arch.manufacturer is defined and arch.manufacturer %}{% set raw_brand = arch.manufacturer %}
+    {% endif %}
+{% endif %}
+{% if not raw_brand and brand is defined and brand %}{% set raw_brand = brand %}{% endif %}
+{% if not raw_brand and request.view_args is defined and request.view_args and request.view_args.brand %}
+    {% set raw_brand = request.view_args.brand %}
+{% endif %}
+
+{% set raw_brand_lower = raw_brand|string|lower %}
+{% set arch_name_lower = (arch.name|default(''))|string|lower %}
+
+{% if 'amd' in raw_brand_lower or 'zen' in arch_name_lower or 'ryzen' in arch_name_lower %}
+    {% set brand_slug = 'amd' %}
+    {% set brand_name = 'AMD' %}
+    {% set accent_class = 'grad-text-amd' %}
+    {% set brand_btn = 'arch-btn-amd' %}
+{% else %}
+    {% set brand_slug = 'intel' %}
+    {% set brand_name = 'Intel' %}
+    {% set accent_class = 'grad-text-intel' %}
+    {% set brand_btn = 'arch-btn-intel' %}
+{% endif %}
+
+{# Поиск списка процессоров #}
+{% set cpu_list = (
+    arch.cpus if arch is defined and arch.cpus is defined and arch.cpus else
+    (arch.processors if arch is defined and arch.processors is defined and arch.processors else
+    (arch.models if arch is defined and arch.models is defined and arch.models else
+    (arch.examples if arch is defined and arch.examples is defined and arch.examples else
+    (cpus if cpus is defined and cpus else
+    (processors if processors is defined and processors else
+    (models if models is defined and models else []))))))
+) %}
+
+<section class="section hero">
+    <div class="section-label">{{ brand_name }} · Микроархитектура</div>
+    <h1 class="hero-title">
+        <span class="{{ accent_class }}">{{ arch.name|default('Архитектура') }}</span>
+    </h1>
+    <p class="hero-subtitle">
+        {{ arch.summary|default(arch.description|default(arch.innovation|default(arch.key_innovation|default('Подробный разбор микроархитектуры, ключевых особенностей и сценариев применения.')))) }}
+    </p>
+
+    <div class="hero-card">
+        <ul class="arch-list" style="text-align: left; margin-bottom: 0;">
+            {% if arch.year is defined and arch.year %}
+            <li><strong>Год:</strong> {{ arch.year }}</li>
+            {% endif %}
+            {% if arch.process is defined and arch.process %}
+            <li><strong>Техпроцесс:</strong> {{ arch.process }}</li>
+            {% endif %}
+            {% if arch.ipc_gain is defined and arch.ipc_gain %}
+            <li><strong>Прирост IPC:</strong> {{ arch.ipc_gain }}</li>
+            {% endif %}
+            {% if arch.socket is defined and arch.socket %}
+            <li><strong>Сокет:</strong> {{ arch.socket }}</li>
+            {% endif %}
+        </ul>
+    </div>
+
+    <div class="action-buttons">
+        <a class="btn btn-ghost" href="{{ url_for('arch_list', brand=brand_slug) }}">← Все архитектуры {{ brand_name }}</a>
+        <a class="btn btn-primary" href="{{ url_for('compare') }}">Сравнить</a>
+    </div>
+</section>
+
+<!-- Особенности микроархитектуры -->
+<section class="section">
+    <div class="section-label">Особенности</div>
+    <h2 class="section-title">Что происходит внутри кристалла</h2>
+
+    <div class="problem-grid">
+        {% if arch.features is defined and arch.features %}
+            {% for feature in arch.features %}
+            <div class="problem-card">
+                <h3>{{ feature.title if feature.title is defined else feature.name }}</h3>
+                <p>{{ feature.description if feature.description is defined else feature.text }}</p>
+            </div>
+            {% endfor %}
+        {% else %}
+            {% if arch.innovation is defined and arch.innovation %}
+            <div class="problem-card">
+                <h3>Ключевая инновация</h3>
+                <p>{{ arch.innovation }}</p>
+            </div>
+            {% elif arch.key_innovation is defined and arch.key_innovation %}
+            <div class="problem-card">
+                <h3>Ключевая инновация</h3>
+                <p>{{ arch.key_innovation }}</p>
+            </div>
+            {% endif %}
+            <div class="problem-card">
+                <h3>Гибридные ядра / компоновка</h3>
+                <p>Сочетание производительных и энергоэффективных ядер, современный кэш и разделение кристалла на функциональные блоки.</p>
+            </div>
+            <div class="problem-card">
+                <h3>Подсистема памяти и шины</h3>
+                <p>Внутренние interconnect-шины и увеличенный кэш L2/L3 снижают задержки обмена данными между ядрами.</p>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Сценарии использования -->
+<section class="section">
+    <div class="section-label">Сценарии</div>
+    <h2 class="section-title">Где архитектура раскрывается лучше всего</h2>
+
+    <div class="problem-grid">
+        <div class="problem-card">
+            <h3>Сильные сценарии</h3>
+            <ul class="arch-list" style="margin-bottom: 0;">
+                {% if arch.use_cases is defined and arch.use_cases %}
+                    {% for item in arch.use_cases %}
+                    <li>{{ item }}</li>
+                    {% endfor %}
+                {% else %}
+                    <li>Многозадачная работа и фоновые процессы</li>
+                    <li>Игры и задачи с высокой чувствительностью к задержкам</li>
+                    <li>Работа с памятью и энергоэффективность</li>
+                {% endif %}
+            </ul>
+        </div>
+        <div class="problem-card">
+            <h3>На что обратить внимание</h3>
+            <ul class="arch-list" style="margin-bottom: 0;">
+                {% if arch.caveats is defined and arch.caveats %}
+                    {% for item in arch.caveats %}
+                    <li>{{ item }}</li>
+                    {% endfor %}
+                {% else %}
+                    <li>Требуется корректное распределение потоков планировщиком ОС</li>
+                    <li>Производительность зависит от быстрой оперативной памяти</li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+</section>
+
+<!-- Примеры процессоров -->
+<section class="section">
+    <div class="section-label">Примеры моделей</div>
+    <h2 class="section-title">Конкретные процессоры на этой архитектуре</h2>
+
+    {% if cpu_list %}
+    <div class="cpu-table-wrap">
+        <table class="cpu-table">
+            <thead>
+                <tr>
+                    <th>Модель</th>
+                    <th>Ядра / Потоки</th>
+                    <th>Кэш</th>
+                    <th>Частота</th>
+                    <th>TDP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cpu in cpu_list %}
+                    {# --- Модель --- #}
+                    {% set ns = namespace(name=none, cores=none, cache=none, clock=none, tdp=none) %}
+                    {% for k in ['name', 'model', 'title', 'cpu_name'] %}
+                        {% if ns.name is none and cpu[k] is defined and cpu[k] %}
+                            {% set ns.name = cpu[k] %}
+                        {% endif %}
+                    {% endfor %}
+
+                    {# --- Ядра / Потоки --- #}
+                    {% if cpu.cores_threads is defined and cpu.cores_threads %}
+                        {% set ns.cores = cpu.cores_threads %}
+                    {% elif cpu.cores is defined and cpu.cores and cpu.threads is defined and cpu.threads %}
+                        {% set ns.cores = cpu.cores ~ ' / ' ~ cpu.threads %}
+                    {% else %}
+                        {% for k in ['cores', 'threads', 'core_count'] %}
+                            {% if ns.cores is none and cpu[k] is defined and cpu[k] %}
+                                {% set ns.cores = cpu[k] %}
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+
+                    {# --- Кэш --- #}
+                    {% for k in ['cache', 'l3_cache', 'l3', 'cache_l3', 'cache_size', 'l3_size', 'l3_mb', 'cache_mb', 'smart_cache', 'intel_smart_cache', 'l3cache', 'l3_cache_size', 'total_cache', 'cache_size_mb', 'l3_cache_mb', 'cache_l3_mb', 'l2_l3'] %}
+                        {% if ns.cache is none and cpu[k] is defined and cpu[k] %}
+                            {% set ns.cache = cpu[k] %}
+                        {% endif %}
+                    {% endfor %}
+                    {% if ns.cache is none and cpu is mapping %}
+                        {% for k, v in cpu.items() %}
+                            {% set kl = k|string|lower %}
+                            {% if ns.cache is none and v and ('cache' in kl or 'l3' in kl or 'l2' in kl or 'кэш' in kl) %}
+                                {% set ns.cache = v %}
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+
+                    {# --- Частота --- #}
+                    {% for k in ['clock', 'frequency', 'boost_clock', 'boost', 'freq', 'max_freq', 'turbo'] %}
+                        {% if ns.clock is none and cpu[k] is defined and cpu[k] %}
+                            {% set ns.clock = cpu[k] %}
+                        {% endif %}
+                    {% endfor %}
+                    {% if ns.clock is none and cpu is mapping %}
+                        {% for k, v in cpu.items() %}
+                            {% set kl = k|string|lower %}
+                            {% if ns.clock is none and v and ('clock' in kl or 'freq' in kl or 'частот' in kl) %}
+                                {% set ns.clock = v %}
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+
+                    {# --- TDP --- #}
+                    {% for k in ['tdp', 'power', 'wattage', 'tbp', 'pl1'] %}
+                        {% if ns.tdp is none and cpu[k] is defined and cpu[k] %}
+                            {% set ns.tdp = cpu[k] %}
+                        {% endif %}
+                    {% endfor %}
+                    {% if ns.tdp is none and cpu is mapping %}
+                        {% for k, v in cpu.items() %}
+                            {% set kl = k|string|lower %}
+                            {% if ns.tdp is none and v and ('tdp' in kl or 'power' in kl or 'watt' in kl or 'вт' in kl) %}
+                                {% set ns.tdp = v %}
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+
+                    {% set cache_str = ns.cache|string %}
+                    {% set clock_str = ns.clock|string %}
+                    {% set tdp_str = ns.tdp|string %}
+
+                    <tr>
+                        <td><strong>{{ ns.name|default('—') }}</strong></td>
+                        <td>{{ ns.cores|default('—') }}</td>
+                        <td>
+                            {% if ns.cache is not none %}
+                                {% if 'мб' not in cache_str|lower and 'mb' not in cache_str|lower and 'кб' not in cache_str|lower and 'гб' not in cache_str|lower %}
+                                    {{ cache_str }} МБ
+                                {% else %}
+                                    {{ cache_str }}
+                                {% endif %}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ns.clock is not none %}
+                                {% if 'ггц' not in clock_str|lower and 'ghz' not in clock_str|lower %}
+                                    {{ clock_str }} ГГц
+                                {% else %}
+                                    {{ clock_str }}
+                                {% endif %}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ns.tdp is not none %}
+                                {% if 'вт' not in tdp_str|lower and 'w' not in tdp_str|lower %}
+                                    {{ tdp_str }} Вт
+                                {% else %}
+                                    {{ tdp_str }}
+                                {% endif %}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="problem-grid">
+        <div class="problem-card">
+            <p>Список конкретных процессоров для этой архитектуры пока не добавлен в данные.</p>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

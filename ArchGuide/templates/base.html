@@ -5,28 +5,496 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Микроархитектура — гид по выбору процессора{% endblock %}</title>
 
-    <!-- Стили (Flask автоматически подставит правильный путь) -->
-    <link rel="stylesheet" href="../static/style.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
 
+    <!-- Стили модалки поиска (гарантированно применяются независимо от style.css) -->
+    <style>
+        .search-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .search-btn-icon {
+            font-size: 1.05rem;
+            line-height: 1;
+            color: var(--accent, #06b6d4);
+        }
+
+        #searchModal[hidden] {
+            display: none !important;
+        }
+
+        #searchModal {
+            position: fixed;
+            inset: 0;
+            z-index: 1200;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 80px 16px 32px;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.2s ease, visibility 0.2s ease;
+            font-family: 'Inter', sans-serif;
+            color: var(--text-main, #e6edf7);
+            text-align: left;
+        }
+
+        #searchModal.is-open {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        #searchModal .search-modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(6, 182, 212, 0.14), transparent 55%),
+                rgba(5, 8, 16, 0.84);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        #searchModal .search-dialog {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 760px;
+            background: linear-gradient(180deg, #161f33 0%, #0d1424 100%);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            border-radius: 16px;
+            box-shadow:
+                0 28px 80px rgba(0, 0, 0, 0.65),
+                0 0 60px rgba(6, 182, 212, 0.12);
+            overflow: hidden;
+            transform: translateY(-12px) scale(0.985);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #searchModal.is-open .search-dialog {
+            transform: translateY(0) scale(1);
+        }
+
+        #searchModal .search-dialog-topbar {
+            height: 2px;
+            width: 100%;
+            background: linear-gradient(90deg, #3b82f6, #06b6d4, #e11d48);
+        }
+
+        #searchModal .search-dialog-header {
+            padding: 16px 20px 14px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+            background-image:
+                linear-gradient(rgba(6, 182, 212, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(6, 182, 212, 0.03) 1px, transparent 1px);
+            background-size: 28px 28px;
+        }
+
+        #searchModal .search-head-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        #searchModal .search-dialog-label {
+            margin: 0;
+            font-size: 0.68rem;
+            letter-spacing: 2px;
+            padding: 5px 12px;
+        }
+
+        #searchModal .search-dialog-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            background: transparent;
+            color: #94a3b8;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            padding: 0;
+            transition: all 0.2s ease;
+        }
+
+        #searchModal .search-dialog-close:hover {
+            border-color: #e11d48;
+            color: #fb7185;
+            box-shadow: 0 0 14px rgba(225, 29, 72, 0.25);
+        }
+
+        #searchModal .search-input-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            background: rgba(10, 14, 26, 0.8);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        #searchModal .search-input-row:focus-within {
+            border-color: #06b6d4;
+            box-shadow: 0 0 18px rgba(6, 182, 212, 0.22);
+        }
+
+        #searchModal .search-dialog-icon {
+            font-size: 1.15rem;
+            color: #06b6d4;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        #searchModal .search-dialog-input {
+            flex: 1;
+            width: 100%;
+            min-width: 0;
+            border: none !important;
+            outline: none !important;
+            background: transparent !important;
+            color: #e6edf7 !important;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.98rem;
+            padding: 2px 0;
+            box-shadow: none !important;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        #searchModal .search-dialog-input::placeholder {
+            color: #64748b;
+        }
+
+        #searchModal .search-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px 20px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+            background: rgba(148, 163, 184, 0.03);
+        }
+
+        #searchModal .search-chip {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 6px 13px;
+            border-radius: 100px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.03);
+            color: #94a3b8;
+            cursor: pointer;
+            line-height: 1.2;
+            transition: all 0.2s ease;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        #searchModal .search-chip:hover {
+            color: #e6edf7;
+            border-color: rgba(6, 182, 212, 0.5);
+        }
+
+        #searchModal .search-chip.is-active {
+            color: #fff;
+            background: rgba(6, 182, 212, 0.16);
+            border-color: #06b6d4;
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.18);
+        }
+
+        #searchModal .search-chip-intel.is-active {
+            background: rgba(59, 130, 246, 0.16);
+            border-color: #3b82f6;
+            color: #93c5fd;
+        }
+
+        #searchModal .search-chip-amd.is-active {
+            background: rgba(225, 29, 72, 0.16);
+            border-color: #e11d48;
+            color: #fda4af;
+        }
+
+        #searchModal .search-results {
+            max-height: 420px;
+            overflow-y: auto;
+            padding: 8px 12px;
+        }
+
+        #searchModal .search-result-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 12px 12px;
+            border-radius: 10px;
+            text-decoration: none !important;
+            color: #e6edf7 !important;
+            border: 1px solid transparent;
+            border-left: 3px solid transparent;
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+
+        #searchModal .search-result-item + .search-result-item {
+            margin-top: 4px;
+        }
+
+        #searchModal .search-result-item:hover,
+        #searchModal .search-result-item.is-active {
+            background: rgba(6, 182, 212, 0.08);
+            border-color: rgba(6, 182, 212, 0.3);
+            border-left-color: #06b6d4;
+        }
+
+        #searchModal .search-result-intel:hover,
+        #searchModal .search-result-intel.is-active {
+            background: rgba(59, 130, 246, 0.09);
+            border-color: rgba(59, 130, 246, 0.35);
+            border-left-color: #3b82f6;
+        }
+
+        #searchModal .search-result-amd:hover,
+        #searchModal .search-result-amd.is-active {
+            background: rgba(225, 29, 72, 0.09);
+            border-color: rgba(225, 29, 72, 0.35);
+            border-left-color: #e11d48;
+        }
+
+        #searchModal .search-result-num {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.74rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: #64748b;
+            min-width: 22px;
+            padding-top: 2px;
+        }
+
+        #searchModal .search-result-item:hover .search-result-num,
+        #searchModal .search-result-item.is-active .search-result-num {
+            color: #06b6d4;
+        }
+
+        #searchModal .search-result-body {
+            flex: 1;
+            min-width: 0;
+        }
+
+        #searchModal .search-result-top {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 5px;
+        }
+
+        #searchModal .search-badge {
+            font-size: 0.64rem;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            padding: 3px 9px;
+            border-radius: 100px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: #94a3b8;
+            background: rgba(148, 163, 184, 0.08);
+        }
+
+        #searchModal .search-badge-intel {
+            color: #93c5fd;
+            background: rgba(59, 130, 246, 0.16);
+            border-color: rgba(59, 130, 246, 0.4);
+        }
+
+        #searchModal .search-badge-amd {
+            color: #fda4af;
+            background: rgba(225, 29, 72, 0.16);
+            border-color: rgba(225, 29, 72, 0.4);
+        }
+
+        #searchModal .search-badge-term {
+            color: #67e8f9;
+            background: rgba(6, 182, 212, 0.14);
+            border-color: rgba(6, 182, 212, 0.38);
+        }
+
+        #searchModal .search-badge-tool {
+            color: #cbd5e1;
+            background: rgba(148, 163, 184, 0.1);
+            border-color: rgba(148, 163, 184, 0.25);
+        }
+
+        #searchModal .search-result-meta {
+            font-size: 0.73rem;
+            color: #64748b;
+        }
+
+        #searchModal .search-result-title {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 700;
+            font-size: 0.96rem;
+            color: #e6edf7;
+            line-height: 1.3;
+        }
+
+        #searchModal .search-result-desc {
+            margin-top: 3px;
+            font-size: 0.84rem;
+            color: #94a3b8;
+            line-height: 1.45;
+        }
+
+        #searchModal .search-result-arrow {
+            font-size: 0.95rem;
+            color: #64748b;
+            opacity: 0;
+            transition: all 0.18s ease;
+            padding-top: 12px;
+        }
+
+        #searchModal .search-result-item:hover .search-result-arrow,
+        #searchModal .search-result-item.is-active .search-result-arrow {
+            opacity: 1;
+            color: #06b6d4;
+        }
+
+        #searchModal .search-result-item mark {
+            background: rgba(6, 182, 212, 0.3);
+            color: #fff;
+            border-radius: 3px;
+            padding: 0 2px;
+        }
+
+        #searchModal .search-empty {
+            padding: 30px 18px;
+            text-align: center;
+            color: #94a3b8;
+        }
+
+        #searchModal .search-empty-mark {
+            font-size: 1.7rem;
+            color: #06b6d4;
+            margin-bottom: 8px;
+        }
+
+        #searchModal .search-empty strong {
+            display: block;
+            color: #e6edf7;
+            font-family: 'Montserrat', sans-serif;
+            margin-bottom: 6px;
+        }
+
+        #searchModal .search-empty p {
+            font-size: 0.88rem;
+            margin-bottom: 14px;
+        }
+
+        #searchModal .search-empty-suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        #searchModal .search-suggest-btn {
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 100px;
+            border: 1px solid rgba(6, 182, 212, 0.35);
+            background: rgba(6, 182, 212, 0.08);
+            color: #a5f3fc;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        #searchModal .search-suggest-btn:hover {
+            background: rgba(6, 182, 212, 0.2);
+            border-color: #06b6d4;
+            color: #fff;
+        }
+
+        #searchModal .search-dialog-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 20px;
+            border-top: 1px solid rgba(148, 163, 184, 0.14);
+            font-size: 0.73rem;
+            color: #64748b;
+            background: rgba(148, 163, 184, 0.03);
+        }
+
+        #searchModal .search-status {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        #searchModal .search-status .logo-mark {
+            font-size: 0.9rem;
+            color: #06b6d4;
+        }
+
+        #searchModal .search-count {
+            color: #06b6d4;
+            font-weight: 600;
+        }
+
+        #searchModal .search-keys {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        #searchModal kbd {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            background: #0a0e1a;
+            color: #94a3b8;
+            font-family: inherit;
+            font-size: 0.68rem;
+            margin-right: 2px;
+        }
+
+        @media (max-width: 640px) {
+            #searchModal { padding: 56px 8px 16px; }
+            #searchModal .search-dialog-header { padding: 12px 12px 10px; }
+            #searchModal .search-chips { padding: 10px 12px; }
+            #searchModal .search-results { max-height: 56vh; }
+            #searchModal .search-result-arrow { display: none; }
+            #searchModal .search-dialog-footer { justify-content: center; padding: 10px 12px; }
+            #searchModal .search-keys { display: none; }
+        }
+    </style>
+
     {% block extra_head %}{% endblock %}
 </head>
 <body>
 
-    <!-- ================= БУРГЕР-МЕНЮ (слева) ================= -->
+    <!-- ================= БУРГЕР-МЕНЮ ================= -->
     <button class="burger-btn" id="burgerBtn" aria-label="Открыть меню" aria-expanded="false">
         <span></span>
         <span></span>
         <span></span>
     </button>
 
-    <!-- Затемнение фона -->
     <div class="menu-overlay" id="menuOverlay"></div>
 
-    <!-- Сама выезжающая панель -->
     <aside class="side-menu" id="sideMenu" aria-hidden="true">
         <div class="side-menu-header">
             <span class="side-menu-title">Навигация</span>
@@ -61,7 +529,6 @@
         </div>
     </aside>
 
-    <!-- Фоновые линии -->
     <div class="bg-grid" aria-hidden="true"></div>
 
     <div class="page-wrapper">
@@ -81,14 +548,15 @@
                 <a href="{{ url_for('quiz') }}">Квиз</a>
                 <a href="{{ url_for('glossary') }}">Глоссарий</a>
             </nav>
-            <button class="search-btn">Поиск</button>
+            <button class="search-btn" id="openSearchBtn" type="button" aria-label="Открыть поиск по микроархитектурам">
+                <span class="search-btn-icon" aria-hidden="true">⌕</span>
+                <span>Поиск</span>
+            </button>
         </header>
 
-        <!-- ================= УНИКАЛЬНЫЙ КОНТЕНТ СТРАНИЦЫ ================= -->
+        <!-- ================= КОНТЕНТ СТРАНИЦЫ ================= -->
         <main>
-            {% block content %}
-            <!-- Сюда index.html вставит свои секции -->
-            {% endblock %}
+            {% block content %}{% endblock %}
         </main>
 
         <!-- ================= ФУТЕР ================= -->
@@ -98,7 +566,58 @@
 
     </div>
 
-    <!-- ================= JS ДЛЯ БУРГЕР-МЕНЮ ================= -->
+    <!-- ================= МОДАЛКА ПОИСКА ================= -->
+    <div class="search-modal" id="searchModal" hidden aria-hidden="true">
+        <div class="search-modal-backdrop" id="searchBackdrop"></div>
+
+        <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Поиск по базе микроархитектур">
+            <div class="search-dialog-topbar" aria-hidden="true"></div>
+
+            <div class="search-dialog-header">
+                <div class="search-head-row">
+                    <div class="section-label search-dialog-label">База знаний · Микроархитектура</div>
+                    <button type="button" class="search-dialog-close" id="closeSearchBtn" aria-label="Закрыть поиск">✕</button>
+                </div>
+
+                <div class="search-input-row">
+                    <span class="search-dialog-icon" aria-hidden="true">◈</span>
+                    <input type="text"
+                           id="globalSearchInput"
+                           class="search-dialog-input"
+                           placeholder="Архитектура, процессор или термин: Panther Lake, 3D V-Cache, IPC…"
+                           autocomplete="off"
+                           spellcheck="false">
+                </div>
+            </div>
+
+            <div class="search-chips" id="searchChips" role="tablist" aria-label="Фильтр по разделам">
+                <button type="button" class="search-chip is-active" data-filter="all">Все</button>
+                <button type="button" class="search-chip search-chip-intel" data-filter="intel">Intel</button>
+                <button type="button" class="search-chip search-chip-amd" data-filter="amd">AMD</button>
+                <button type="button" class="search-chip" data-filter="arch">Архитектуры</button>
+                <button type="button" class="search-chip" data-filter="cpu">Процессоры</button>
+                <button type="button" class="search-chip" data-filter="term">Термины</button>
+                <button type="button" class="search-chip" data-filter="tool">Разделы</button>
+            </div>
+
+            <div class="search-results" id="searchResults"></div>
+
+            <div class="search-dialog-footer">
+                <div class="search-status">
+                    <span class="logo-mark" aria-hidden="true">◈</span>
+                    <span>ARCH.guide // индекс микроархитектур</span>
+                    <span class="search-count" id="searchCount"></span>
+                </div>
+                <div class="search-keys">
+                    <span><kbd>↑</kbd><kbd>↓</kbd> выбор</span>
+                    <span><kbd>Enter</kbd> открыть</span>
+                    <span><kbd>Esc</kbd> закрыть</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= JS БУРГЕР-МЕНЮ ================= -->
     <script>
         (function () {
             const burgerBtn  = document.getElementById('burgerBtn');
@@ -139,15 +658,301 @@
             links.forEach(function (link) {
                 link.addEventListener('click', closeMenu);
             });
-
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && sideMenu.classList.contains('is-open')) {
-                    closeMenu();
-                }
-            });
         })();
     </script>
 
     {% block extra_js %}{% endblock %}
+
+    <!-- ================= JS ГЛОБАЛЬНОГО ПОИСКА ================= -->
+    <script>
+        (function () {
+            const modal     = document.getElementById('searchModal');
+            const backdrop  = document.getElementById('searchBackdrop');
+            const input     = document.getElementById('globalSearchInput');
+            const resultsEl = document.getElementById('searchResults');
+            const chipsBox  = document.getElementById('searchChips');
+            const countEl   = document.getElementById('searchCount');
+            const openBtn   = document.getElementById('openSearchBtn');
+            const closeBtn  = document.getElementById('closeSearchBtn');
+
+            if (!modal || !input || !resultsEl) return;
+
+            const INDEX = [
+                { title: 'Введение — Intel или AMD', category: 'Раздел', brand: 'section', type: 'section', desc: 'Зачем смотреть на микроархитектуру, а не только на гигагерцы и число ядер', url: "{{ url_for('index') }}#intro", keywords: 'главная hero intro выбор бренд введение' },
+                { title: 'Почему выбрать процессор сложно', category: 'Проблема', brand: 'section', type: 'section', desc: 'Маркетинг, сложные термины и поверхностные сравнения из бенчмарков', url: "{{ url_for('index') }}#problem", keywords: 'проблема маркетинг бенчмарки сложность сравнение' },
+                { title: 'Об архитектурах Intel', category: 'Intel', brand: 'intel', type: 'tool', desc: 'Гибридные P+E ядра, Ring Bus, тайлы Foveros, NPU, Alder Lake → Panther Lake', url: "{{ url_for('arch_list', brand='intel') }}", keywords: 'intel интел core alder lake raptor lake meteor lake arrow lake panther lake' },
+                { title: 'Об архитектурах AMD', category: 'AMD', brand: 'amd', type: 'tool', desc: 'Чиплеты CCD/IOD, Infinity Fabric, 3D V-Cache, Zen 2 → Zen 5', url: "{{ url_for('arch_list', brand='amd') }}", keywords: 'amd амд ryzen zen чиплеты ccd iod v-cache infinity fabric' },
+                { title: 'Сравнение двух процессоров', category: 'Инструмент', brand: 'tool', type: 'tool', desc: 'Таблица архитектурных параметров и вердикт под конкретную задачу', url: "{{ url_for('compare') }}", keywords: 'сравнение сравнить compare таблица игры рендер ии энергоэффективность апгрейд' },
+                { title: 'Квиз: что подойдёт конкретно вам?', category: 'Инструмент', brand: 'tool', type: 'tool', desc: '4 вопроса о задачах и бюджете — рекомендация с разбором микроархитектуры', url: "{{ url_for('quiz') }}", keywords: 'квиз тест опрос подбор рекомендация задачи бюджет' },
+                { title: 'Глоссарий микроархитектуры', category: 'Словарь', brand: 'tool', type: 'tool', desc: 'IPC, кэш L2/L3, SMT, чиплеты, TDP, NPU и другие термины простым языком', url: "{{ url_for('glossary') }}", keywords: 'глоссарий словарь термины определения glossary' },
+
+                { title: 'Alder Lake (Intel)', category: 'Intel · Архитектура', brand: 'intel', type: 'arch', meta: '2021 · Гибридные P+E ядра · IPC +19%', desc: 'Первое массовое разделение на производительные P-ядра и энергоэффективные E-ядра', url: "{{ url_for('arch_list', brand='intel') }}", keywords: 'alder lake 12 поколение p-ядра e-ядра гибридная' },
+                { title: 'Raptor Lake (Intel)', category: 'Intel · Архитектура', brand: 'intel', type: 'arch', meta: '2022 · Удвоение E-ядер · IPC +5%', desc: 'Рост числа E-ядер и частот, увеличенный кэш L2/L3 для игр и многозадачности', url: "{{ url_for('arch_list', brand='intel') }}", keywords: 'raptor lake 13 14 поколение i5 i7 i9 13600k 14900k' },
+                { title: 'Meteor Lake (Intel)', category: 'Intel · Архитектура', brand: 'intel', type: 'arch', meta: 'Тайлы Foveros · NPU · Intel 4', desc: 'Тайловая компоновка кристалла, встроенный NPU и графика Arc', url: "{{ url_for('arch_list', brand='intel') }}", keywords: 'meteor lake core ultra тайлы foveros npu arc intel 4' },
+                { title: 'Arrow Lake (Intel)', category: 'Intel · Архитектура', brand: 'intel', type: 'arch', meta: 'Lion Cove + Skymont · LGA 1851', desc: 'Высокий IPC без Hyper-Threading, снижение энергопотребления, NPU', url: "{{ url_for('arch_list', brand='intel') }}", keywords: 'arrow lake core ultra 200 lion cove skymont lga 1851 265k 285k' },
+                { title: 'Panther Lake (Intel)', category: 'Intel · Архитектура', brand: 'intel', type: 'arch', meta: '2026 · Intel 18A · Arc Xe3', desc: 'Техпроцесс Intel 18A (RibbonFET + PowerVia), новая графика Arc и NPU', url: "{{ url_for('arch_list', brand='intel') }}", keywords: 'panther lake 2026 intel 18a ribbonfet powervia arc npu' },
+
+                { title: 'Zen 2 (AMD)', category: 'AMD · Архитектура', brand: 'amd', type: 'arch', meta: '2019 · TSMC 7nm · IPC +15%', desc: 'Чиплетная компоновка: вычислительные CCD отделены от I/O-кристалла', url: "{{ url_for('arch_list', brand='amd') }}", keywords: 'zen 2 ryzen 3000 чиплеты ccd iod tsmc 7nm' },
+                { title: 'Zen 3 (AMD)', category: 'AMD · Архитектура', brand: 'amd', type: 'arch', meta: '2020 · Единый CCX · IPC +19%', desc: 'Объединённый 8-ядерный CCX с общим кэшем L3 снизил задержки между ядрами', url: "{{ url_for('arch_list', brand='amd') }}", keywords: 'zen 3 ryzen 5000 ccx общий l3 кэш' },
+                { title: 'Zen 4 + 3D V-Cache (AMD)', category: 'AMD · Архитектура', brand: 'amd', type: 'arch', meta: 'TSMC 5nm · AVX-512 · 96 МБ L3', desc: 'Вертикальный кэш 3D V-Cache поверх CCD, поддержка AVX-512, AM5', url: "{{ url_for('arch_list', brand='amd') }}", keywords: 'zen 4 ryzen 7000 7800x3d 3d v-cache avx-512 am5' },
+                { title: 'Zen 5 (AMD)', category: 'AMD · Архитектура', brand: 'amd', type: 'arch', meta: '2024 · TSMC 4nm · IPC +16%', desc: 'Увеличенная пропускная способность фроненда и FPU, полноширинный AVX-512', url: "{{ url_for('arch_list', brand='amd') }}", keywords: 'zen 5 ryzen 9000 9950x 9700x 9800x3d avx-512' },
+
+                { title: 'Intel Core i5-13600K', category: 'Intel · Процессор', brand: 'intel', type: 'cpu', meta: 'Raptor Lake · 14 (6P+8E) / 20 · 24 МБ L3 · 5.1 ГГц', desc: 'Оптимальный игровой и рабочий CPU среднего сегмента с гибридными ядрами', url: "{{ url_for('compare') }}?cpu1=intel-i5-13600k&cpu2=amd-ryzen-7-7800x3d&task=gaming", keywords: 'i5 13600k raptor lake 14 ядер 20 потоков lga 1700' },
+                { title: 'Intel Core i9-14900K', category: 'Intel · Процессор', brand: 'intel', type: 'cpu', meta: 'Raptor Lake Refresh · 24 (8P+16E) / 32 · 6.0 ГГц', desc: 'Флагман с 32 потоками и максимальным бустом 6.0 ГГц, требует мощного охлаждения', url: "{{ url_for('compare') }}?cpu1=intel-i9-14900k&cpu2=amd-ryzen-9-9950x&task=productivity", keywords: 'i9 14900k 24 ядра 32 потока 6 ггц lga 1700' },
+                { title: 'Intel Core Ultra 7 265K', category: 'Intel · Процессор', brand: 'intel', type: 'cpu', meta: 'Arrow Lake · 20 (8P+12E) · 30 МБ L3 · NPU', desc: 'Новая тайловая платформа LGA 1851 с NPU и сниженным энергопотреблением', url: "{{ url_for('compare') }}?cpu1=intel-ultra-7-265k&cpu2=amd-ryzen-7-7800x3d&task=ai", keywords: 'ultra 7 265k arrow lake npu lga 1851' },
+                { title: 'Intel Core Ultra 9 285K', category: 'Intel · Процессор', brand: 'intel', type: 'cpu', meta: 'Arrow Lake · 24 (8P+16E) · 36 МБ L3 · NPU', desc: 'Флагман Arrow Lake для многопоточного рендера, ИИ и тяжёлой компиляции', url: "{{ url_for('compare') }}?cpu1=intel-ultra-9-285k&cpu2=amd-ryzen-9-9950x&task=productivity", keywords: 'ultra 9 285k arrow lake 24 ядра npu' },
+                { title: 'Intel Panther Lake', category: 'Intel · Процессор', brand: 'intel', type: 'cpu', meta: 'Intel 18A · P + E + LP-E · Arc Xe3 · NPU', desc: 'Мобильная и энергоэффективная архитектура 2026 года с графикой Arc', url: "{{ url_for('compare') }}?cpu1=intel-panther-lake&cpu2=amd-ryzen-7-9800x3d&task=efficiency", keywords: 'panther lake 18a lp-e arc xe3 npu 2026' },
+
+                { title: 'AMD Ryzen 7 5800X3D', category: 'AMD · Процессор', brand: 'amd', type: 'cpu', meta: 'Zen 3 + 3D V-Cache · 8 / 16 · 96 МБ L3 · AM4', desc: 'Легендарный игровой процессор с огромным кэшем на платформе AM4', url: "{{ url_for('compare') }}?cpu1=amd-ryzen-7-5800x3d&cpu2=intel-i5-13600k&task=gaming", keywords: '5800x3d zen 3 3d v-cache am4 96 мб игры' },
+                { title: 'AMD Ryzen 7 7800X3D', category: 'AMD · Процессор', brand: 'amd', type: 'cpu', meta: 'Zen 4 + 3D V-Cache · 8 / 16 · 96 МБ L3 · AM5', desc: 'Эталон стабильного фреймтайма и минимальных задержек в играх', url: "{{ url_for('compare') }}?cpu1=amd-ryzen-7-7800x3d&cpu2=intel-ultra-7-265k&task=gaming", keywords: '7800x3d zen 4 3d v-cache игры am5 96 мб' },
+                { title: 'AMD Ryzen 9 7950X', category: 'AMD · Процессор', brand: 'amd', type: 'cpu', meta: 'Zen 4 · 16 / 32 · 2 × CCD + IOD · AVX-512', desc: '16 полноценных ядер для рендера, 3D и научных расчётов', url: "{{ url_for('compare') }}?cpu1=amd-ryzen-9-7950x&cpu2=intel-i9-14900k&task=productivity", keywords: '7950x zen 4 16 ядер 32 потока рендер avx-512 ccd iod' },
+                { title: 'AMD Ryzen 7 9700X', category: 'AMD · Процессор', brand: 'amd', type: 'cpu', meta: 'Zen 5 · 8 / 16 · 32 МБ L3 · 65 Вт', desc: 'Энергоэффективный Zen 5 с полноширинным AVX-512 и низким нагревом', url: "{{ url_for('compare') }}?cpu1=amd-ryzen-7-9700x&cpu2=intel-ultra-7-265k&task=efficiency", keywords: '9700x zen 5 65 вт avx-512 am5' },
+                { title: 'AMD Ryzen 9 9950X', category: 'AMD · Процессор', brand: 'amd', type: 'cpu', meta: 'Zen 5 · 16 / 32 · 2 × CCD · 64 МБ L3', desc: 'Флагман Zen 5 для многопоточных нагрузок, симуляций и ИИ-расчётов', url: "{{ url_for('compare') }}?cpu1=amd-ryzen-9-9950x&cpu2=intel-ultra-9-285k&task=productivity", keywords: '9950x zen 5 16 ядер 32 потока рендер avx-512' },
+                { title: 'AMD Ryzen 7 9800X3D', category: 'AMD · Процессор', brand: 'amd', type: 'cpu', meta: 'Zen 5 + 3D V-Cache · 8 / 16 · 96 МБ L3', desc: 'Абсолютный лидер игр: 3D V-Cache 2-го поколения под CCD и высокий IPC Zen 5', url: "{{ url_for('compare') }}?cpu1=amd-ryzen-7-9800x3d&cpu2=intel-ultra-9-285k&task=gaming", keywords: '9800x3d zen 5 3d v-cache лидер игр am5' },
+
+                { title: 'IPC', category: 'Термин · Архитектура', brand: 'term', type: 'term', desc: 'Instructions Per Cycle — число инструкций за такт; определяет рост производительности', url: "{{ url_for('glossary') }}?q=IPC", keywords: 'ipc instructions per cycle инструкции за такт' },
+                { title: 'P-ядра и E-ядра', category: 'Термин · Ядра', brand: 'term', type: 'term', desc: 'Гибридная схема Intel: Performance-ядра для тяжёлых задач и Efficient-ядра для фона', url: "{{ url_for('glossary') }}?q=P-%D1%8F%D0%B4%D1%80%D0%B0", keywords: 'p-ядра e-ядра гибридные intel performance efficient' },
+                { title: 'SMT / Hyper-Threading', category: 'Термин · Потоки', brand: 'term', type: 'term', desc: 'Два потока инструкций на одно физическое ядро для лучшей загрузки блоков', url: "{{ url_for('glossary') }}?q=SMT", keywords: 'smt hyper-threading потоки многопоточность' },
+                { title: '3D V-Cache', category: 'Термин · Память', brand: 'term', type: 'term', desc: 'Вертикальный слой кэша L3 поверх CCD у AMD — снижает задержки в играх', url: "{{ url_for('glossary') }}?q=3D%20V-Cache", keywords: '3d v-cache кэш l3 amd игры вертикальный' },
+                { title: 'Чиплеты (CCD / IOD)', category: 'Термин · Компоновка', brand: 'term', type: 'term', desc: 'Раздельные вычислительные кристаллы CCD и кристалл ввода-вывода IOD у AMD', url: "{{ url_for('glossary') }}?q=%D1%87%D0%B8%D0%BF%D0%BB%D0%B5%D1%82", keywords: 'чиплеты ccd iod amd компоновка кристалл' },
+                { title: 'Ring Bus', category: 'Термин · Шины', brand: 'term', type: 'term', desc: 'Кольцевая шина Intel для связи ядер, кэша L3 и встроенной графики', url: "{{ url_for('glossary') }}?q=Ring%20Bus", keywords: 'ring bus кольцевая шина intel interconnect' },
+                { title: 'Infinity Fabric', category: 'Термин · Шины', brand: 'term', type: 'term', desc: 'Внутренняя interconnect-шина AMD между CCD, IOD, памятью и графикой', url: "{{ url_for('glossary') }}?q=Infinity%20Fabric", keywords: 'infinity fabric interconnect amd шина ccd iod' },
+                { title: 'NPU', category: 'Термин · ИИ', brand: 'term', type: 'term', desc: 'Нейронный процессор в кристалле для локального ИИ-инференса с низким энергопотреблением', url: "{{ url_for('glossary') }}?q=NPU", keywords: 'npu нейронный процессор ии инференс ассистент' },
+                { title: 'TDP / PL1 / PL2', category: 'Термин · Питание', brand: 'term', type: 'term', desc: 'Тепловой пакет и лимиты мощности: PL2 позволяет кратковременно бустить выше TDP', url: "{{ url_for('glossary') }}?q=TDP", keywords: 'tdp pl1 pl2 мощность нагрев ватты питание' },
+                { title: 'Тайловая компоновка (Foveros)', category: 'Термин · Производство', brand: 'term', type: 'term', desc: 'Разделение CPU на функциональные тайлы, производимые по разным техпроцессам', url: "{{ url_for('glossary') }}?q=Foveros", keywords: 'тайлы foveros компоновка intel производство' }
+            ];
+
+            function collectLocalItems() {
+                const local = [];
+                document.querySelectorAll('.glossary-card').forEach(card => {
+                    const termEl = card.querySelector('h3');
+                    const defEl = card.querySelector('p');
+                    const cat = (card.dataset.category || 'Термин').trim();
+                    if (termEl) {
+                        local.push({
+                            title: termEl.textContent.trim(),
+                            category: 'Термин · ' + cat,
+                            brand: 'term',
+                            type: 'term',
+                            desc: defEl ? defEl.textContent.trim() : '',
+                            url: "{{ url_for('glossary') }}?q=" + encodeURIComponent(termEl.textContent.trim()),
+                            keywords: (card.dataset.term || '') + ' ' + (card.dataset.definition || '')
+                        });
+                    }
+                });
+                return local;
+            }
+
+            let activeIndex = -1;
+            let currentItems = [];
+            let activeFilter = 'all';
+
+            function escapeHtml(str) {
+                return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+
+            function highlight(text, query) {
+                const safe = escapeHtml(text);
+                if (!query) return safe;
+                const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                return safe.replace(new RegExp('(' + escapedQuery + ')', 'ig'), '<mark>$1</mark>');
+            }
+
+            function matchesFilter(item, filter) {
+                if (filter === 'all') return true;
+                if (filter === 'intel') return item.brand === 'intel';
+                if (filter === 'amd') return item.brand === 'amd';
+                if (filter === 'arch') return item.type === 'arch';
+                if (filter === 'cpu') return item.type === 'cpu';
+                if (filter === 'term') return item.type === 'term';
+                if (filter === 'tool') return item.type === 'tool' || item.type === 'section';
+                return true;
+            }
+
+            function scoreItem(item, q) {
+                const title = (item.title || '').toLowerCase();
+                const desc = (item.desc || '').toLowerCase();
+                const kw = (item.keywords || '').toLowerCase();
+                const cat = (item.category || '').toLowerCase();
+                const meta = (item.meta || '').toLowerCase();
+                let score = 0;
+                if (title === q) score += 120;
+                else if (title.startsWith(q)) score += 85;
+                else if (title.includes(q)) score += 60;
+                if (meta.includes(q)) score += 30;
+                if (kw.includes(q)) score += 25;
+                if (desc.includes(q)) score += 18;
+                if (cat.includes(q)) score += 8;
+                return score;
+            }
+
+            function badgeClass(brand) {
+                if (brand === 'intel') return 'search-badge search-badge-intel';
+                if (brand === 'amd') return 'search-badge search-badge-amd';
+                if (brand === 'term') return 'search-badge search-badge-term';
+                return 'search-badge search-badge-tool';
+            }
+
+            function renderResults(query) {
+                const q = (query || '').trim().toLowerCase();
+                const localItems = collectLocalItems();
+                const seen = new Set();
+                const combined = [];
+
+                localItems.concat(INDEX).forEach(item => {
+                    if (!matchesFilter(item, activeFilter)) return;
+                    const key = item.title + '|' + item.url;
+                    if (seen.has(key)) return;
+                    seen.add(key);
+                    if (!q) combined.push({ item, score: 10 });
+                    else {
+                        const s = scoreItem(item, q);
+                        if (s > 0) combined.push({ item, score: s });
+                    }
+                });
+
+                combined.sort((a, b) => b.score - a.score);
+                currentItems = combined.slice(0, 12).map(x => x.item);
+                activeIndex = currentItems.length ? 0 : -1;
+
+                if (countEl) countEl.textContent = currentItems.length ? '· найдено: ' + combined.length : '';
+
+                if (!currentItems.length) {
+                    resultsEl.innerHTML =
+                        '<div class="search-empty">' +
+                            '<div class="search-empty-mark" aria-hidden="true">◈</div>' +
+                            '<strong>В базе пока нет совпадений</strong>' +
+                            '<p>Попробуйте запрос про архитектуру, кэш или платформу:</p>' +
+                            '<div class="search-empty-suggestions">' +
+                                '<button type="button" class="search-suggest-btn" data-q="Panther Lake">Panther Lake</button>' +
+                                '<button type="button" class="search-suggest-btn" data-q="3D V-Cache">3D V-Cache</button>' +
+                                '<button type="button" class="search-suggest-btn" data-q="7800X3D">7800X3D</button>' +
+                                '<button type="button" class="search-suggest-btn" data-q="IPC">IPC</button>' +
+                                '<button type="button" class="search-suggest-btn" data-q="чиплет">чиплет</button>' +
+                            '</div>' +
+                        '</div>';
+                    return;
+                }
+
+                resultsEl.innerHTML = currentItems.map((item, idx) => {
+                    const cls = 'search-result-item search-result-' + item.brand + (idx === activeIndex ? ' is-active' : '');
+                    const num = String(idx + 1).padStart(2, '0');
+                    return '<a class="' + cls + '" href="' + item.url + '" data-idx="' + idx + '">' +
+                        '<div class="search-result-num">' + num + '</div>' +
+                        '<div class="search-result-body">' +
+                            '<div class="search-result-top">' +
+                                '<span class="' + badgeClass(item.brand) + '">' + escapeHtml(item.category) + '</span>' +
+                                (item.meta ? '<span class="search-result-meta">' + highlight(item.meta, q) + '</span>' : '') +
+                            '</div>' +
+                            '<div class="search-result-title">' + highlight(item.title, q) + '</div>' +
+                            (item.desc ? '<div class="search-result-desc">' + highlight(item.desc, q) + '</div>' : '') +
+                        '</div>' +
+                        '<div class="search-result-arrow" aria-hidden="true">→</div>' +
+                    '</a>';
+                }).join('');
+            }
+
+            function updateActive() {
+                resultsEl.querySelectorAll('.search-result-item').forEach((el, idx) => {
+                    el.classList.toggle('is-active', idx === activeIndex);
+                });
+            }
+
+            function setFilter(filter) {
+                activeFilter = filter;
+                chipsBox.querySelectorAll('.search-chip').forEach(ch => {
+                    ch.classList.toggle('is-active', ch.dataset.filter === filter);
+                });
+                renderResults(input.value);
+            }
+
+            function openSearch() {
+                modal.hidden = false;
+                modal.setAttribute('aria-hidden', 'false');
+                requestAnimationFrame(() => modal.classList.add('is-open'));
+                document.body.style.overflow = 'hidden';
+                input.value = '';
+                setFilter('all');
+                setTimeout(() => input.focus(), 40);
+            }
+
+            function closeSearch() {
+                modal.classList.remove('is-open');
+                modal.setAttribute('aria-hidden', 'true');
+                document.body.style.overflow = '';
+                activeIndex = -1;
+                setTimeout(() => { modal.hidden = true; }, 180);
+            }
+
+            openBtn && openBtn.addEventListener('click', openSearch);
+            closeBtn && closeBtn.addEventListener('click', closeSearch);
+            backdrop && backdrop.addEventListener('click', closeSearch);
+
+            chipsBox.addEventListener('click', function (e) {
+                const chip = e.target.closest('.search-chip');
+                if (!chip) return;
+                setFilter(chip.dataset.filter || 'all');
+                input.focus();
+            });
+
+            resultsEl.addEventListener('click', function (e) {
+                const suggest = e.target.closest('.search-suggest-btn');
+                if (suggest) {
+                    input.value = suggest.dataset.q || '';
+                    renderResults(input.value);
+                    input.focus();
+                }
+            });
+
+            input.addEventListener('input', function () { renderResults(input.value); });
+
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (currentItems.length) {
+                        activeIndex = (activeIndex + 1) % currentItems.length;
+                        updateActive();
+                        const activeEl = resultsEl.querySelector('.search-result-item.is-active');
+                        activeEl && activeEl.scrollIntoView({ block: 'nearest' });
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (currentItems.length) {
+                        activeIndex = (activeIndex - 1 + currentItems.length) % currentItems.length;
+                        updateActive();
+                        const activeEl = resultsEl.querySelector('.search-result-item.is-active');
+                        activeEl && activeEl.scrollIntoView({ block: 'nearest' });
+                    }
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (activeIndex >= 0 && currentItems[activeIndex]) window.location.href = currentItems[activeIndex].url;
+                    else if (currentItems[0]) window.location.href = currentItems[0].url;
+                }
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && modal.classList.contains('is-open')) closeSearch();
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                    e.preventDefault();
+                    if (modal.classList.contains('is-open')) closeSearch(); else openSearch();
+                }
+                if (e.key === '/' && !modal.classList.contains('is-open')) {
+                    const tag = (e.target.tagName || '').toLowerCase();
+                    const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
+                    if (!isEditable) { e.preventDefault(); openSearch(); }
+                }
+            });
+
+            const params = new URLSearchParams(window.location.search);
+            const qParam = params.get('q');
+            if (qParam) {
+                const glossaryInput = document.getElementById('glossarySearch');
+                if (glossaryInput) {
+                    glossaryInput.value = qParam;
+                    glossaryInput.dispatchEvent(new Event('input'));
+                }
+            }
+        })();
+    </script>
 </body>
 </html>

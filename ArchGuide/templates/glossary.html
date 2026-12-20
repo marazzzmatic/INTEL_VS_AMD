@@ -1,3 +1,211 @@
 {% extends "base.html" %}
 
-{% block title %} Глоссарий — ARCH.guide{% endblock %}
+{% block title %}Глоссарий — ARCH.guide{% endblock %}
+
+{% block content %}
+{# --- Безопасное получение списка терминов из Flask --- #}
+{% set raw_terms = terms if terms is defined and terms else (glossary if glossary is defined and glossary else (glossary_terms if glossary_terms is defined and glossary_terms else [])) %}
+{% set glossary_items = raw_terms.values() if raw_terms is mapping else raw_terms %}
+
+<section class="section hero">
+    <div class="section-label">Словарь терминов</div>
+    <h1 class="section-title">Глоссарий микроархитектуры</h1>
+    <p class="hero-subtitle">
+        Короткие и понятные объяснения терминов, которые встречаются в характеристиках процессоров Intel и AMD.
+    </p>
+</section>
+
+<section class="section">
+    <div class="filter-bar">
+        <div class="select-group" style="flex: 1 1 320px; max-width: 520px;">
+            <label for="glossarySearch">Поиск по термину или определению</label>
+            <input type="text"
+                   id="glossarySearch"
+                   class="search-input"
+                   placeholder="Например: IPC, 3D V-Cache, TDP, чиплет...">
+        </div>
+    </div>
+
+    <div class="filter-bar" id="glossaryCategories">
+        <button type="button" class="btn btn-primary filter-pill is-active" data-cat="all">Все</button>
+    </div>
+
+    <p id="glossaryStats" class="hero-subtitle" style="margin: 0 auto 32px; font-size: 0.95rem;"></p>
+
+    <div class="problem-grid" id="glossaryGrid">
+        {% if glossary_items %}
+            {% for item in glossary_items %}
+            {% set cat = (item.category or 'Общее')|string %}
+            <article class="problem-card glossary-card"
+                     data-id="{{ item.id|default(loop.index0) }}"
+                     data-category="{{ cat }}"
+                     data-sort="{{ item.sort_order|default(0) }}"
+                     data-term="{{ (item.term or '')|string|lower }}"
+                     data-definition="{{ (item.definition or '')|string|lower }}">
+                <div class="section-label" style="margin-bottom: 14px;">{{ cat }}</div>
+                <h3>{{ item.term }}</h3>
+                <p>{{ item.definition }}</p>
+            </article>
+            {% endfor %}
+        {% else %}
+            {# Встроенный набор терминов, если база ещё не заполнена #}
+            {% set fallback_terms = [
+                ('IPC', 'Instructions Per Cycle — число инструкций, выполняемых процессором за один такт. Рост IPC наряду с частотой определяет прирост производительности от поколения к поколению.', 'Архитектура', 1),
+                ('P-ядра и E-ядра', 'Гибридная схема Intel: производительные P-ядра (Performance) выполняют тяжёлые задачи и игры, а энергоэффективные E-ядра (Efficient) берут на себя фон и многопоточность.', 'Архитектура', 2),
+                ('SMT / Hyper-Threading', 'Технология, позволяющая одному физическому ядру выполнять два потока инструкций одновременно. Повышает загрузку исполнительных блоков в многопоточных задачах.', 'Архитектура', 3),
+                ('Ring Bus', 'Кольцевая шина Intel для связи ядер, кэша L3 и встроенной графики. Даёт низкие задержки внутри кольца, но при большом числе ядер растёт задержка доступа.', 'Архитектура', 4),
+                ('Infinity Fabric', 'Внутренняя interconnect-шина AMD, связывающая чиплеты CCD, кристалл ввода-вывода IOD, контроллер памяти и графику.', 'Архитектура', 5),
+                ('Чиплеты (CCD / IOD)', 'Компоновка AMD, при которой вычислительные кристаллы (CCD) отделены от кристалла ввода-вывода и памяти (IOD). Упрощает масштабирование числа ядер.', 'Архитектура', 6),
+                ('3D V-Cache', 'Дополнительный слой кэша L3, размещённый вертикально поверх вычислительного чиплета AMD. Особенно эффективен в играх за счёт снижения задержек доступа к данным.', 'Память', 1),
+                ('Кэш L2 / L3', 'Быстрая память внутри процессора. L2 обычно приватный для каждого ядра, а L3 общий для группы ядер и сглаживает обращения к оперативной памяти.', 'Память', 2),
+                ('Кэш-линия (Cache Line)', 'Минимальный блок данных, которым обмениваются ядра и кэш (обычно 64 байта). От размера и политики вытеснения зависит эффективность работы с памятью.', 'Память', 3),
+                ('Латентность памяти', 'Задержка между запросом данных из оперативной памяти и их получением. Снижается за счёт больших кэшей L2/L3 и быстрой DDR5.', 'Память', 4),
+                ('Базовая частота', 'Гарантированная тактовая частота процессора под длительной нагрузкой в пределах базового TDP.', 'Частоты', 1),
+                ('Boost / Turbo Boost', 'Автоматическое повышение частоты выше базовой, если позволяют температура, напряжение и лимиты мощности.', 'Частоты', 2),
+                ('TDP / PL1 / PL2', 'Показатели теплового пакета и лимитов мощности. Кратковременный PL2 позволяет процессору бустить выше базового TDP, если охлаждение справляется.', 'Частоты', 3),
+                ('Техпроцесс (нм / Intel 18A)', 'Норма производства транзисторов. Меньший техпроцесс обычно означает выше плотность, ниже энергопотребление и меньше тепловыделение.', 'Производство', 1),
+                ('Тайловая компоновка (Foveros)', 'Разделение процессора на отдельные функциональные тайлы (вычисления, графика, SoC, ввод-вывод), которые можно производить по разным техпроцессам.', 'Производство', 2),
+                ('NPU', 'Нейронный процессор внутри кристалла. Ускоряет локальный ИИ-инференс (шумоподавление, ассистенты, обработка видео) с минимальным энергопотреблением.', 'Производство', 3)
+            ] %}
+            {% for t in fallback_terms %}
+            <article class="problem-card glossary-card"
+                     data-id="{{ loop.index0 }}"
+                     data-category="{{ t[2] }}"
+                     data-sort="{{ t[3] }}"
+                     data-term="{{ t[0]|lower }}"
+                     data-definition="{{ t[1]|lower }}">
+                <div class="section-label" style="margin-bottom: 14px;">{{ t[2] }}</div>
+                <h3>{{ t[0] }}</h3>
+                <p>{{ t[1] }}</p>
+            </article>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <div class="hero-card verdict-box" id="glossaryEmpty" style="display: none; max-width: 640px; margin: 0 auto;">
+        <h3>Ничего не найдено</h3>
+        <p>Попробуйте изменить поисковый запрос или выбрать другую категорию.</p>
+    </div>
+</section>
+
+<section class="section final">
+    <h2 class="final-title">Хотите применить термины на практике?</h2>
+    <div class="action-buttons" style="justify-content: center;">
+        <a class="btn btn-primary" href="{{ url_for('compare') }}">Сравнить два процессора</a>
+        <a class="btn btn-ghost" href="{{ url_for('quiz') }}">Пройти квиз по подбору</a>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const grid = document.getElementById('glossaryGrid');
+    const cards = Array.from(grid.querySelectorAll('.glossary-card'));
+    const searchInput = document.getElementById('glossarySearch');
+    const categoriesBox = document.getElementById('glossaryCategories');
+    const statsEl = document.getElementById('glossaryStats');
+    const emptyBox = document.getElementById('glossaryEmpty');
+
+    // Сортируем карточки внутри каждой категории по sort_order,
+    // сохраняя порядок самих категорий
+    function sortWithinCategories() {
+        const categoryOrder = [];
+        const byCat = {};
+
+        cards.forEach(card => {
+            const cat = card.dataset.category || 'Общее';
+            if (!byCat[cat]) {
+                byCat[cat] = [];
+                categoryOrder.push(cat);
+            }
+            byCat[cat].push(card);
+        });
+
+        const fragment = document.createDocumentFragment();
+        categoryOrder.forEach(cat => {
+            byCat[cat].sort((a, b) => {
+                const sa = parseInt(a.dataset.sort || '0', 10);
+                const sb = parseInt(b.dataset.sort || '0', 10);
+                return (isNaN(sa) ? 0 : sa) - (isNaN(sb) ? 0 : sb);
+            });
+            byCat[cat].forEach(card => fragment.appendChild(card));
+        });
+
+        grid.appendChild(fragment);
+        return categoryOrder;
+    }
+
+    // Строим кнопки категорий по реальным данным
+    function buildCategoryPills(categories) {
+        categoriesBox.innerHTML = '';
+
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'btn btn-primary filter-pill is-active';
+        allBtn.dataset.cat = 'all';
+        allBtn.textContent = 'Все';
+        categoriesBox.appendChild(allBtn);
+
+        categories.forEach(cat => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-ghost filter-pill';
+            btn.dataset.cat = cat;
+            btn.textContent = cat;
+            categoriesBox.appendChild(btn);
+        });
+    }
+
+    let activeCategory = 'all';
+
+    function applyFilter() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        let visible = 0;
+
+        cards.forEach(card => {
+            const cat = card.dataset.category || '';
+            const termText = (card.dataset.term || '');
+            const defText = (card.dataset.definition || '');
+            const fullText = (card.textContent || '').toLowerCase();
+
+            const matchesCategory = activeCategory === 'all' || cat === activeCategory;
+            const matchesQuery = !query
+                || termText.includes(query)
+                || defText.includes(query)
+                || fullText.includes(query);
+
+            const show = matchesCategory && matchesQuery;
+            card.style.display = show ? '' : 'none';
+            if (show) visible++;
+        });
+
+        statsEl.textContent = 'Показано терминов: ' + visible + ' из ' + cards.length;
+        emptyBox.style.display = visible === 0 ? 'block' : 'none';
+    }
+
+    // Клик по категориям (делегирование)
+    categoriesBox.addEventListener('click', function (e) {
+        const btn = e.target.closest('.filter-pill');
+        if (!btn) return;
+
+        categoriesBox.querySelectorAll('.filter-pill').forEach(b => {
+            b.classList.remove('btn-primary', 'is-active');
+            b.classList.add('btn-ghost');
+        });
+        btn.classList.remove('btn-ghost');
+        btn.classList.add('btn-primary', 'is-active');
+
+        activeCategory = btn.dataset.cat || 'all';
+        applyFilter();
+    });
+
+    searchInput.addEventListener('input', applyFilter);
+
+    // Инициализация
+    const categories = sortWithinCategories();
+    buildCategoryPills(categories);
+    applyFilter();
+})();
+</script>
+{% endblock %}

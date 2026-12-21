@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Добавить процессор — {{ arch.name }} — ARCH.guide{% endblock %}
+
+{% block content %}
+<section class="section">
+    <div class="section-label">{{ arch.brand }} · {{ arch.name }}</div>
+    <h2 class="section-title">Добавить процессор</h2>
+
+    <div class="processor-form-card">
+        <form method="post" action="{{ url_for('add_processor', slug=arch.slug) }}">
+
+            <div class="processor-form-grid">
+
+                <div class="form-group-full">
+                    <label for="name" class="form-label">Название модели *</label>
+                    <input type="text" id="name" name="name" class="form-control" required
+                           placeholder="Например: Ryzen 5 9600X">
+                </div>
+
+                <div class="form-group-full">
+                    <label for="brand" class="form-label">Бренд</label>
+                    <input type="text" id="brand" name="brand" class="form-control"
+                           value="{{ arch.brand }}" readonly>
+                </div>
+
+                <div>
+                    <label for="cores" class="form-label">Ядра</label>
+                    <input type="number" id="cores" name="cores" class="form-control" min="1">
+                </div>
+
+                <div>
+                    <label for="threads" class="form-label">Потоки</label>
+                    <input type="number" id="threads" name="threads" class="form-control" min="1">
+                </div>
+
+                <div>
+                    <label for="cache_l3" class="form-label">Кэш L3, МБ</label>
+                    <input type="number" id="cache_l3" name="cache_l3" class="form-control" min="0">
+                </div>
+
+                <div>
+                    <label for="tdp" class="form-label">TDP, Вт</label>
+                    <input type="number" id="tdp" name="tdp" class="form-control" min="0">
+                </div>
+
+                <div>
+                    <label for="price" class="form-label">Цена, $</label>
+                    <input type="number" id="price" name="price" class="form-control" min="0">
+                </div>
+
+                <div>
+                    <label for="year" class="form-label">Год выхода</label>
+                    <input type="number" id="year" name="year" class="form-control" min="1990" max="2030">
+                </div>
+
+                <div>
+                    <label for="base_clock" class="form-label">Базовая частота, ГГц</label>
+                    <input type="number" step="0.1" id="base_clock" name="base_clock" class="form-control">
+                </div>
+
+                <div>
+                    <label for="boost_clock" class="form-label">Макс. частота, ГГц</label>
+                    <input type="number" step="0.1" id="boost_clock" name="boost_clock" class="form-control">
+                </div>
+
+                <div class="form-group-full">
+                    <label for="note" class="form-label">Примечание (чем иллюстративен процессор)</label>
+                    <input type="text" id="note" name="note" class="form-control"
+                           placeholder="Например: 3D V-Cache — эталон игровой производительности">
+                </div>
+
+                <div class="form-group-full">
+                    <label class="processor-checkbox">
+                        <input type="checkbox" name="has_igpu" value="1">
+                        Есть встроенная графика (iGPU)
+                    </label>
+                </div>
+
+            </div>
+
+            <div class="processor-form-actions">
+                <button type="submit" class="btn btn-primary">Сохранить процессор</button>
+                <a href="{{ url_for('arch_detail', slug=arch.slug) }}" class="btn btn-ghost">Отмена</a>
+            </div>
+
+        </form>
+    </div>
+</section>
+{% endblock %}

@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, abort
+from flask import Flask, render_template, request, abort, redirect, url_for
 from data import db_session
 from data.microarchitectures import Microarchitecture
 from data.processors import Processor
@@ -52,6 +52,52 @@ def arch_detail(slug):
     return render_template('arch_detail.html', arch=arch)
 
 
+@app.route('/arch/<slug>/add-processor', methods=['GET', 'POST'])
+def add_processor(slug):
+    db_sess = db_session.create_session()
+    arch = db_sess.query(Microarchitecture).filter(Microarchitecture.slug == slug).first()
+    if not arch:
+        abort(404)
+
+    if request.method == 'POST':
+        def to_int(val):
+            val = (val or '').strip()
+            return int(val) if val.isdigit() else None
+
+        def to_float(val):
+            val = (val or '').strip().replace(',', '.')
+            try:
+                return float(val) if val else None
+            except ValueError:
+                return None
+
+        name = (request.form.get('name') or '').strip()
+        if not name:
+            return render_template('add_processor.html', arch=arch)
+
+        proc = Processor(
+            name=name,
+            brand=(request.form.get('brand') or arch.brand),
+            microarchitecture_id=arch.id,
+            cores=to_int(request.form.get('cores')),
+            threads=to_int(request.form.get('threads')),
+            cache_l3=to_int(request.form.get('cache_l3')),
+            tdp=to_int(request.form.get('tdp')),
+            price=to_int(request.form.get('price')),
+            year=to_int(request.form.get('year')),
+            base_clock=to_float(request.form.get('base_clock')),
+            boost_clock=to_float(request.form.get('boost_clock')),
+            has_igpu=bool(request.form.get('has_igpu')),
+            note=(request.form.get('note') or '').strip() or None,
+        )
+
+        db_sess.add(proc)
+        db_sess.commit()
+        return redirect(url_for('arch_detail', slug=arch.slug))
+
+    return render_template('add_processor.html', arch=arch)
+
+
 # страница сравнения процессоров
 @app.route('/compare')
 def compare():
@@ -85,6 +131,7 @@ def compare():
         a=a, b=b, usecase=uc,
         best_a=best_a, best_b=best_b,
     )
+
 
 # функция определения лучшего процессора по сценарию (возвращает процессор или None)
 def _best_processor(arch, usecase):

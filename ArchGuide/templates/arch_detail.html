@@ -279,6 +279,9 @@
             </tbody>
         </table>
     </div>
+    <div class="table-action-row">
+        <a class="btn btn-ghost" href="{{ url_for('add_processor', slug=arch.slug) }}">Добавить процессор</a>
+    </div>
     {% else %}
     <div class="problem-grid">
         <div class="problem-card">

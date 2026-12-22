@@ -156,14 +156,20 @@ def _best_processor(arch, usecase):
 @app.route('/quiz', methods=['GET', 'POST'])
 def quiz():
     if request.method == 'POST':
-        answers = {q['id']: request.form.get(q['id']) for q in QUESTIONS}
-        arch, proc, explanation = calculate_recommendation(answers)
+        answers = {
+            'task': request.form.get('task'),
+            'budget': request.form.get('budget'),
+            'priority': request.form.get('priority'),
+            'brand': request.form.get('brand'),
+        }
+        result = calculate_recommendation(answers)
         return render_template(
-            'quiz.html', questions=QUESTIONS,
-            result={'arch': arch, 'processor': proc, 'explanation': explanation},
+            'quiz.html',
+            questions=QUESTIONS,
+            result=result,
             answers=answers,
         )
-    return render_template('quiz.html', questions=QUESTIONS, result=None)
+    return render_template('quiz.html', questions=QUESTIONS, result=None, answers={})
 
 
 # страница глоссария
@@ -181,4 +187,4 @@ def glossary():
 
 
 if __name__ == '__main__':
-    app.run(port=8080, host='127.0.0.1')
+    app.run(host='0.0.0.0', port=5000, debug=False)
